@@ -19,4 +19,16 @@ public class BidAmountTests
         // Assert - kontroll att ett fel returneras
         Assert.NotNull(error);
     }
+    // AV-02: Ett lika stort bud ska nekas
+    [Fact]
+    public void Validate_EqualBid_ShouldReturnError()
+    {
+        // Arrange - förbereder testdata
+        decimal highestBid = 1500m;
+        decimal amount = 1500m;
+        // Act - kontrollerar budet
+        string? error = BidRules.Validate(amount, highestBid);
+        // Assert - kontrollerar att ett fel returneras
+        Assert.NotNull(error);
+    }
 }
