@@ -26,6 +26,12 @@
 - Förväntat resultat: Budet ska nekas.
 - Faktiskt resultat: 201 Created.
 
+- Åtgärd: kontroll av lika stora bud har implementerats.
+- Omtest: Bud på 4000 kr när högsta bud är 4000 kr.
+- Resultat efter åtgärd: 400 Bad Request.
+- Unit test: Validate_EqualBid_shouldReturnError.
+- Status: Åtgärdad.
+
 ## AV-03 - Negativa bud accepteras
 - Beskrivning: Systemet tillåter negativa budbelopp.
 - Auktions-ID: 1
