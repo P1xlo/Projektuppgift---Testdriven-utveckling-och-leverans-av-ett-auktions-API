@@ -13,6 +13,11 @@
 - Förväntat resultat: Budet ska nekas.
 - Faktiskt resultat: 201 Created.
 
+- Åtgärd: kontroll av högsta bud har implementerats.
+- Omtest: Bud på 500 kr när högsta bud är 4000 kr.
+- Resultat efter åtgärd: 400 Bad Requset.
+- Status: Åtgärdad.
+
 ## AV-02 - Lika  stora bud accepteras
 - Beskrivning: Systemet acceterar ett bud som är lika stort som det högsta budet.
 - Auktions-ID: 1
