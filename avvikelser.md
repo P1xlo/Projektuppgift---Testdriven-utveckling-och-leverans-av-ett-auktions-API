@@ -1,0 +1,78 @@
+
+# Avvikelser - manuell utforskning
+
+**Område:** Bud (engelsk auktion)
+**Testat av:** Sarwar Rezai
+**Datum:** 2026-11-30
+
+## AV-01 - Lägre bud accepteras
+- Beskrivning: Systemet accepterar ett bud som är lägre än det högsta befintliga budet.
+- Auktions-ID: 1
+- Befintligt högsta bud: 1500 kr.
+- Testbud: 500 kr.
+- Förväntat resultat: Budet ska nekas.
+- Faktiskt resultat: 201 Created.
+
+## AV-02 - Lika  stora bud accepteras
+- Beskrivning: Systemet acceterar ett bud som är lika stort som det högsta budet.
+- Auktions-ID: 1
+- Befintligt högsta bud: 1500 kr.
+- Testbud:   1500 kr.
+- Förväntat resultat: Budet ska nekas.
+- Faktiskt resultat: 201 Created.
+
+## AV-03 - Negativa bud accepteras
+- Beskrivning: Systemet tillåter negativa budbelopp.
+- Auktions-ID: 1
+- Testbud: -100 kr.   
+- Förväntat resultat: Budet ska nekas.
+- Faktiskt resultat: 201 Created.
+
+## AV-04 - Nollbud accepteras
+- Beskrivning: Systemet accepterar ett bud med noll beloppet.
+- Auktions-ID: 1   
+- Testbud:   0 kr.
+- Förväntat resultat: Budet ska nekas.
+- Faktiskt resultat: 201 Created.
+
+## AV-05 - Säljaren budar på egen auktion
+- Beskrivning: Säljaren kan lägga bud på sin egen auktion.
+- Auktions-ID: 1
+- Säljar-ID: 1
+- Budgivar-ID: 1  
+- Testbud:   3000 kr.
+- Förväntat resultat: Budet ska nekas.
+- Faktiskt resultat: 201 Created.
+
+## AV-06 - Tom Body ger serverfel
+- Beskrivning: Systemet returnerar ett internt serverfel när body saknas.
+- Auktions-ID: 1  
+- Testdata: Body (none).
+- Förväntat resultat: 400 Bad Request.
+- Faktiskt resultat: 500 Internal server Error.
+
+## AV-07 - Bud efter sluttiden accepteras
+- Beskrivning: Systemet accepterar bud trots att auktionen har avslutats.
+- Auktions-ID: 2
+- Sluttid: 16:02:10 UTC. 
+- Budets tid: 16:04:54 UTC.
+- Testbud:   500 kr.
+- Förväntat resultat: Budet ska nekas.
+- Faktiskt resultat: 201 Created.
+
+## AV-08 - Felaktig vinnare utses
+- Beskrivning: En köpare blir vinnare trots att budet lades efter auktionens sluttid.
+- Auktions-ID: 2 
+- Förväntat resultat: 
+- ended: true
+- winnerId: null 
+- Faktiskt resultat:
+- ended: true
+- winnerId: 2
+- currentPrice: 500
+
+
+
+
+
+
