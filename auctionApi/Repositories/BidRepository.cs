@@ -4,7 +4,7 @@ using SimpleAuctions.Rules;
 
 namespace SimpleAuctions.Repositories;
 
-public class BidRepository(IConfiguration configuration)
+public class BidRepository(IConfiguration configuration) : IBidRepository
 {
     private readonly string connectionString = configuration.GetConnectionString("AuctionDatabase")
         ?? throw new InvalidOperationException("Missing ConnectionStrings:AuctionDatabase.");
