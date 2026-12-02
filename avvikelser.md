@@ -74,6 +74,9 @@
   - POST /api/auctions: 400 Bad Request.
   - POST /api/users: 400 Bad Request.
   - POST /api/auth/login: 400 Bad Request.
+  - Testproblem: PATCH används iställett för post, vilket gav 405 Method Not Allowed.
+  - Lösning: Ändrade till POST i API-testet.
+  - AI-användning som stöd vid felsökning, skapande av integrationstest samt jag har själv granskat koden. 
 - Status: Åtgärdad.
 
 
