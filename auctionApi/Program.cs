@@ -29,3 +29,6 @@ app.MapAuthEndpoints();
 app.MapAuctionEndpoints();
 app.MapBidEndpoints();
 app.Run();
+
+// Gör program tillgänglig för integrationstester
+public partial class Program {}
