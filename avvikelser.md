@@ -62,6 +62,21 @@
 - Förväntat resultat: 400 Bad Request.
 - Faktiskt resultat: 500 Internal server Error.
 
+- Orsak: BadHttpRequestException hanterades som ett internt serverfel.
+- Åtgärd: Lade till StatusCodeSelector i Program.cs för att behålla rätt HTTP-statuskod.
+- API-test: PostBid_WithoutBody_ShouldReturnBadRequest.
+- RED: Testet misslyckades med 500 Internal Server Error.
+- GREEN: Alla 4 tester godkändes.
+- Feländring: Återställde tillfälligt den gamla felhanteringen. API-testet misslyckades igen.
+- Återställning: Använde git restore. Alla 4 tester godkändes igen.
+- Manuellt omtest i Postman:
+  - POST /api/auctions/1/bids: 400 Bad Request.
+  - POST /api/auctions: 400 Bad Request.
+  - POST /api/users: 400 Bad Request.
+  - POST /api/auth/login: 400 Bad Request.
+- Status: Åtgärdad.
+
+
 ## AV-07 - Bud efter sluttiden accepteras
 - Beskrivning: Systemet accepterar bud trots att auktionen har avslutats.
 - Auktions-ID: 2
