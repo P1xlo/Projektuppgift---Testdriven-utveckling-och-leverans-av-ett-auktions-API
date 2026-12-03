@@ -21,7 +21,13 @@ builder.Services.AddSession(options =>
 });
 builder.Services.AddProblemDetails();
 var app = builder.Build();
-app.UseExceptionHandler();
+// Behåller rätt statuskod vid felaktiga HTTP-förfrågningar
+app.UseExceptionHandler(new ExceptionHandlerOptions
+{
+    StatusCodeSelector = ex => ex is BadHttpRequestException badRequest
+    ? badRequest.StatusCode
+    : StatusCodes.Status500InternalServerError
+});
 app.UseSession();
 app.MapGet("/", () => Results.Ok(new { message = "Simple Auctions API" }));
 app.MapUserEndpoints();
@@ -29,3 +35,6 @@ app.MapAuthEndpoints();
 app.MapAuctionEndpoints();
 app.MapBidEndpoints();
 app.Run();
+
+// Gör program tillgänglig för integrationstester
+public partial class Program {}

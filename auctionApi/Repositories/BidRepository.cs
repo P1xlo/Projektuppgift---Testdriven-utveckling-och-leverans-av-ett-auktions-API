@@ -38,8 +38,20 @@ public class BidRepository(IConfiguration configuration) : IBidRepository
             if (await command.ExecuteScalarAsync() is null)
                 return (null, "Auction not found.", false);
         }
+        // Hämtar det högsta budet för auktionen
+        await using var highestCommand = new MySqlCommand(
+            "SELECT MAX(amount) FROM bids WHERE auction_id = @id;",
+            connection);
+        // Anger vilken auktion vi kontrollerar
+        highestCommand.Parameters.AddWithValue("@id", auctionId);
+        // Hämtar resultatet från databasen
+        var result = await highestCommand.ExecuteScalarAsync();
+        // om inga bud finns blir highestBid null
+        decimal? highestBid = result is DBNull || result is null
+          ? null
+          : Convert.ToDecimal(result);
 
-        string? error = BidRules.Validate(amount);
+        string? error = BidRules.Validate(amount, highestBid);
         if (error is not null)
             return (null, error, true);
 
