@@ -18,6 +18,8 @@ public static class BidRules
     // Kontroll att säljaren inte budar på sin egen auktion (AV-05)
     public static string? ValidateBidder(int buyerId, int sellerId)
     {
+        if (buyerId == sellerId)
+            return "Seller cannot bid on their own auction.";
         return null;
     }
 }

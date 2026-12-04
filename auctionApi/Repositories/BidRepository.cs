@@ -32,11 +32,17 @@ public class BidRepository(IConfiguration configuration) : IBidRepository
         await using var connection = new MySqlConnection(connectionString);
         await connection.OpenAsync();
         await using (var command = new MySqlCommand(
-            "SELECT id FROM auctions WHERE id = @id;", connection))
+            "SELECT seller_id FROM auctions WHERE id = @id;", connection))
         {
             command.Parameters.AddWithValue("@id", auctionId);
-            if (await command.ExecuteScalarAsync() is null)
+            // Hämtar säljaren, null betyder att auktionen inte finns
+            var sellerId = await command.ExecuteScalarAsync();
+            if (sellerId is null)
                 return (null, "Auction not found.", false);
+            // Säljaren får inte buda på sin egen auktion (AV-05)
+            string? bidderError = BidRules.ValidateBidder(buyerId, Convert.ToInt32(sellerId));
+            if (bidderError is not null)
+                return (null, bidderError, true);
         }
         // Hämtar det högsta budet för auktionen
         await using var highestCommand = new MySqlCommand(
