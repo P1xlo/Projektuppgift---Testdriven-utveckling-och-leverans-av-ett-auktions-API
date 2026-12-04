@@ -1,0 +1,120 @@
+name: .NET CI - Tests
+
+on:
+  pull_request:
+    branches: [ main ]
+    types: [ opened, synchronize, reopened ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    name: Run Unit Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore dependencies
+        run: dotnet restore auctionApi.UnitTests/
+
+      - name: Run unit tests
+        run: dotnet test auctionApi.UnitTests/ --no-restore --configuration Release
+
+  postman-tests:
+    name: Run Postman Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: kurslosenord
+          MYSQL_ROOT_HOST: "%"
+          MYSQL_DATABASE: simple_auctions
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -u root -pkurslosenord"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    env:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://127.0.0.1:5000
+      ConnectionStrings__AuctionDatabase: Server=127.0.0.1;Port=3306;Database=simple_auctions;User ID=root;Password=kurslosenord;
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - name: Install Newman
+        run: npm install -g newman@6
+
+      - name: Initialize database
+        run: |
+          docker exec -i ${{ job.services.mysql.id }} \
+            mysql -u root -pkurslosenord simple_auctions \
+            < Database/script.sql
+
+      - name: Restore API
+        run: dotnet restore auctionApi/
+
+      - name: Build API
+        run: dotnet build auctionApi/ --no-restore --configuration Release
+
+      - name: Start API
+        run: |
+          dotnet run --project auctionApi/ \
+            --configuration Release \
+            --no-build \
+            --no-launch-profile \
+            > api.log 2>&1 &
+
+      - name: Wait for API
+        run: |
+          for attempt in {1..30}; do
+            if curl --silent --fail http://127.0.0.1:5000/ > /dev/null; then
+              echo "API is up"
+              exit 0
+            fi
+            echo "Waiting for API ($attempt/30)..."
+            sleep 2
+          done
+          echo "API did not start"
+          cat api.log
+          exit 1
+
+      - name: Run Postman tests
+        run: |
+          newman run .github/tests/SimpleAuctions.postman_collection.json \
+            --env-var "Base_URL=http://127.0.0.1:5000" \
+            --reporters cli
+
+      - name: Show API log
+        if: failure()
+        run: |
+          if [ -f api.log ]; then
+            cat api.log
+          fi
