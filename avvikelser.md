@@ -39,12 +39,30 @@
 - Förväntat resultat: Budet ska nekas.
 - Faktiskt resultat: 201 Created.
 
+- Regel: Ett bud måste vara större än 0 kr. Minsta tillåtna bud är 0,01 kr.
+- Åtgärd: Kontroll `amount <= 0` i BidRules.Validate.
+- Unit test: Validate_NegativeBid_ShouldReturnError (-100 och -0,01).
+- Gränsvärde: Validate_SmallestPositiveBid_ShouldBeAccepted (0,01 kr godkänns).
+- RED: Testerna misslyckades, negativa bud gav inget fel.
+- GREEN: Alla 7 enhetstester godkändes.
+- Manuellt omtest i Postman: Ej genomfört än.
+- Status: Åtgärdad i kod, väntar på omtest i Postman.
+
 ## AV-04 - Nollbud accepteras
 - Beskrivning: Systemet accepterar ett bud med noll beloppet.
 - Auktions-ID: 1   
 - Testbud:   0 kr.
 - Förväntat resultat: Budet ska nekas.
 - Faktiskt resultat: 201 Created.
+
+- Åtgärd: Samma kontroll som AV-03 (`amount <= 0`).
+- Unit test: Validate_ZeroBid_ShouldReturnError.
+- RED: Testet misslyckades, 0 kr gav inget fel.
+- GREEN: Alla 7 enhetstester godkändes.
+- Feländring: Ändrade tillfälligt `<= 0` till `< 0`. Validate_ZeroBid_ShouldReturnError misslyckades.
+- Återställning: Ändrade tillbaka till `<= 0`. Alla tester godkändes igen.
+- Manuellt omtest i Postman: Ej genomfört än.
+- Status: Åtgärdad i kod, väntar på omtest i Postman.
 
 ## AV-05 - Säljaren budar på egen auktion
 - Beskrivning: Säljaren kan lägga bud på sin egen auktion.
@@ -54,6 +72,18 @@
 - Testbud:   3000 kr.
 - Förväntat resultat: Budet ska nekas.
 - Faktiskt resultat: 201 Created.
+
+- Regel: Säljaren får inte lägga bud på sin egen auktion.
+- Åtgärd: Ny regel BidRules.ValidateBidder. BidRepository hämtar auktionens seller_id och kontrollerar budgivaren innan budet sparas.
+- Statuskod: 400 Bad Request, samma som övriga budregler.
+- Unit test: ValidateBidder_SellerBidsOnOwnAuction_ShouldReturnError och ValidateBidder_OtherUserBids_ShouldBeAccepted.
+- RED: Testet misslyckades, säljaren fick inget fel.
+- GREEN: Alla 9 enhetstester och API-testet godkändes.
+- Feländring: Ändrade tillfälligt `==` till `!=`. Båda testerna misslyckades.
+- Återställning: Ändrade tillbaka. Alla tester godkändes igen.
+- Manuellt omtest i Postman: Ej genomfört än.
+- AI-användning (AV-03/04/05): AI användes som stöd för tester och kod. Jag har granskat koden, kört testerna och gjort feländringarna själv.
+- Status: Åtgärdad i kod, väntar på omtest i Postman.
 
 ## AV-06 - Tom Body ger serverfel
 - Beskrivning: Systemet returnerar ett internt serverfel när body saknas.
