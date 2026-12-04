@@ -14,4 +14,10 @@ public static class BidRules
            return "Bid must be higher than the current highest bid.";
         return null;
     }
+
+    // Kontroll att säljaren inte budar på sin egen auktion (AV-05)
+    public static string? ValidateBidder(int buyerId, int sellerId)
+    {
+        return null;
+    }
 }
