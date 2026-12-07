@@ -22,4 +22,12 @@ public static class BidRules
             return "Seller cannot bid on their own auction.";
         return null;
     }
+
+    // Kontroll att budet läggs före auktionens sluttid (AV-07)
+    public static string? ValidateBidTime(DateTimeOffset bidTime, DateTimeOffset endTime)
+    {
+        if (bidTime >= endTime)
+            return "Auction has ended.";
+        return null;
+    }
 }

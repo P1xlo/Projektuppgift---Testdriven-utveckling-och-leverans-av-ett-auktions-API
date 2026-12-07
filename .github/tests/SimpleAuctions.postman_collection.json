@@ -1,0 +1,796 @@
+{
+  "info": {
+    "name": "SimpleAuctions",
+    "description": "API-tester för Simple Auctions. Körs i ordning: varje körning skapar egna användare och auktioner, så ingen testdata behövs i databasen. Base_URL sätts med --env-var i CI.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "Base_URL", "value": "http://localhost:5000" },
+    { "key": "password", "value": "Testlosen123!" }
+  ],
+  "item": [
+    {
+      "name": "0. Hälsa",
+      "item": [
+        {
+          "name": "API svarar på /",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Rätt meddelande', () => pm.expect(pm.response.json().message).to.eql('Simple Auctions API'));"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "GET", "url": "{{Base_URL}}/" }
+        }
+      ]
+    },
+    {
+      "name": "1. Användare",
+      "item": [
+        {
+          "name": "Registrera säljare",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Unika e-postadresser så att testerna kan köras flera gånger mot samma databas",
+                  "const stamp = Date.now();",
+                  "pm.collectionVariables.set('sellerEmail', `seller_${stamp}@test.se`);",
+                  "pm.collectionVariables.set('buyerEmail', `buyer_${stamp}@test.se`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test('Svaret innehåller id och e-post', () => {",
+                  "  pm.expect(body.id).to.be.a('number');",
+                  "  pm.expect(body.email).to.eql(pm.collectionVariables.get('sellerEmail'));",
+                  "});",
+                  "pm.test('Lösenordshash skickas inte tillbaka', () => pm.expect(body).to.not.have.property('passwordHash'));",
+                  "pm.collectionVariables.set('sellerId', body.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{sellerEmail}}\",\n  \"password\": \"{{password}}\"\n}" },
+            "url": "{{Base_URL}}/api/users"
+          }
+        },
+        {
+          "name": "Registrera köpare",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('buyerId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{buyerEmail}}\",\n  \"password\": \"{{password}}\"\n}" },
+            "url": "{{Base_URL}}/api/users"
+          }
+        },
+        {
+          "name": "Samma e-post igen ger 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('Status 409', () => pm.response.to.have.status(409));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{sellerEmail}}\",\n  \"password\": \"{{password}}\"\n}" },
+            "url": "{{Base_URL}}/api/users"
+          }
+        },
+        {
+          "name": "Ogiltig e-post ger 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('Status 400', () => pm.response.to.have.status(400));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"inte-en-epost\",\n  \"password\": \"{{password}}\"\n}" },
+            "url": "{{Base_URL}}/api/users"
+          }
+        },
+        {
+          "name": "Registrering utan body ger 400 (AV-06)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('Status 400, inte 500', () => pm.response.to.have.status(400));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "" },
+            "url": "{{Base_URL}}/api/users"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Inloggning (säljare)",
+      "item": [
+        {
+          "name": "Skapa auktion utan inloggning ger 401",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('futureEndTime', new Date(Date.now() + 60 * 60 * 1000).toISOString());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('Status 401', () => pm.response.to.have.status(401));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Utan inloggning\",\n  \"endTime\": \"{{futureEndTime}}\"\n}" },
+            "url": "{{Base_URL}}/api/auctions"
+          }
+        },
+        {
+          "name": "Fel lösenord ger 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('Status 401', () => pm.response.to.have.status(401));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{sellerEmail}}\",\n  \"password\": \"fel-losenord\"\n}" },
+            "url": "{{Base_URL}}/api/auth/login"
+          }
+        },
+        {
+          "name": "Logga in säljare",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Rätt användare', () => pm.expect(pm.response.json().user.id).to.eql(Number(pm.collectionVariables.get('sellerId'))));",
+                  "pm.test('Sessionscookie sätts', () => pm.expect(pm.cookies.has('SimpleAuctions.Session')).to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{sellerEmail}}\",\n  \"password\": \"{{password}}\"\n}" },
+            "url": "{{Base_URL}}/api/auth/login"
+          }
+        },
+        {
+          "name": "Hämta inloggad användare",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Inloggad', () => pm.expect(pm.response.json().authenticated).to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "GET", "url": "{{Base_URL}}/api/auth/login" }
+        },
+        {
+          "name": "Hämta egen användare",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('Status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": { "method": "GET", "url": "{{Base_URL}}/api/users/{{sellerId}}" }
+        },
+        {
+          "name": "Hämta annan användare ger 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('Status 403', () => pm.response.to.have.status(403));"]
+              }
+            }
+          ],
+          "request": { "method": "GET", "url": "{{Base_URL}}/api/users/{{buyerId}}" }
+        }
+      ]
+    },
+    {
+      "name": "3. Auktioner (säljare)",
+      "item": [
+        {
+          "name": "Auktion utan body ger 400 (AV-06)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('Status 400, inte 500', () => pm.response.to.have.status(400));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "" },
+            "url": "{{Base_URL}}/api/auctions"
+          }
+        },
+        {
+          "name": "Auktion med passerad sluttid ger 400",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.collectionVariables.set('pastEndTime', new Date(Date.now() - 60 * 1000).toISOString());"]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('Status 400', () => pm.response.to.have.status(400));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Redan slut\",\n  \"endTime\": \"{{pastEndTime}}\"\n}" },
+            "url": "{{Base_URL}}/api/auctions"
+          }
+        },
+        {
+          "name": "Skapa auktion",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test('Säljaren är inloggad användare', () => pm.expect(body.sellerId).to.eql(Number(pm.collectionVariables.get('sellerId'))));",
+                  "pm.collectionVariables.set('auctionId', body.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Cykel\",\n  \"endTime\": \"{{futureEndTime}}\"\n}" },
+            "url": "{{Base_URL}}/api/auctions"
+          }
+        },
+        {
+          "name": "Säljaren budar på egen auktion ger 400 (AV-05)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('Status 400', () => pm.response.to.have.status(400));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"amount\": 3000\n}" },
+            "url": "{{Base_URL}}/api/auctions/{{auctionId}}/bids"
+          }
+        },
+        {
+          "name": "Ny auktion utan bud",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Pågår, inget pris, ingen vinnare', () => {",
+                  "  pm.expect(body.ended).to.be.false;",
+                  "  pm.expect(body.currentPrice).to.be.null;",
+                  "  pm.expect(body.winnerId).to.be.null;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "GET", "url": "{{Base_URL}}/api/auctions/{{auctionId}}" }
+        },
+        {
+          "name": "Skapa kort auktion med bud (slutar om 8 s)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Kort sluttid så att vi kan testa AV-07/08 utan att vänta länge",
+                  "pm.collectionVariables.set('shortEndTime', new Date(Date.now() + 8000).toISOString());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('shortAuctionId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Kort auktion\",\n  \"endTime\": \"{{shortEndTime}}\"\n}" },
+            "url": "{{Base_URL}}/api/auctions"
+          }
+        },
+        {
+          "name": "Skapa kort auktion utan bud",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('emptyAuctionId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Kort auktion utan bud\",\n  \"endTime\": \"{{shortEndTime}}\"\n}" },
+            "url": "{{Base_URL}}/api/auctions"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Bud (köpare)",
+      "item": [
+        {
+          "name": "Logga in köpare",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('Status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{buyerEmail}}\",\n  \"password\": \"{{password}}\"\n}" },
+            "url": "{{Base_URL}}/api/auth/login"
+          }
+        },
+        {
+          "name": "Bud på kort auktion före sluttid",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('Status 201', () => pm.response.to.have.status(201));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"amount\": 100\n}" },
+            "url": "{{Base_URL}}/api/auctions/{{shortAuctionId}}/bids"
+          }
+        },
+        {
+          "name": "Negativt bud ger 400 (AV-03)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('Status 400', () => pm.response.to.have.status(400));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"amount\": -100\n}" },
+            "url": "{{Base_URL}}/api/auctions/{{auctionId}}/bids"
+          }
+        },
+        {
+          "name": "Nollbud ger 400 (AV-04)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('Status 400', () => pm.response.to.have.status(400));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"amount\": 0\n}" },
+            "url": "{{Base_URL}}/api/auctions/{{auctionId}}/bids"
+          }
+        },
+        {
+          "name": "Bud med tre decimaler ger 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('Status 400', () => pm.response.to.have.status(400));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"amount\": 10.555\n}" },
+            "url": "{{Base_URL}}/api/auctions/{{auctionId}}/bids"
+          }
+        },
+        {
+          "name": "Första budet godkänns",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test('Budet sparas med köparen från sessionen', () => {",
+                  "  pm.expect(body.amount).to.eql(1500);",
+                  "  pm.expect(body.buyerId).to.eql(Number(pm.collectionVariables.get('buyerId')));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"amount\": 1500\n}" },
+            "url": "{{Base_URL}}/api/auctions/{{auctionId}}/bids"
+          }
+        },
+        {
+          "name": "Lägre bud ger 400 (AV-01)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('Status 400', () => pm.response.to.have.status(400));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"amount\": 500\n}" },
+            "url": "{{Base_URL}}/api/auctions/{{auctionId}}/bids"
+          }
+        },
+        {
+          "name": "Lika stort bud ger 400 (AV-02)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('Status 400', () => pm.response.to.have.status(400));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"amount\": 1500\n}" },
+            "url": "{{Base_URL}}/api/auctions/{{auctionId}}/bids"
+          }
+        },
+        {
+          "name": "Högre bud godkänns",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('Status 201', () => pm.response.to.have.status(201));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"amount\": 1500.01\n}" },
+            "url": "{{Base_URL}}/api/auctions/{{auctionId}}/bids"
+          }
+        },
+        {
+          "name": "Bud utan body ger 400 (AV-06)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('Status 400, inte 500', () => pm.response.to.have.status(400));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "" },
+            "url": "{{Base_URL}}/api/auctions/{{auctionId}}/bids"
+          }
+        },
+        {
+          "name": "Bud på auktion som inte finns ger 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('Status 404', () => pm.response.to.have.status(404));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"amount\": 100\n}" },
+            "url": "{{Base_URL}}/api/auctions/999999999/bids"
+          }
+        },
+        {
+          "name": "Budhistorik",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const bids = pm.response.json();",
+                  "pm.test('Två godkända bud, högst först', () => {",
+                  "  pm.expect(bids).to.have.lengthOf(2);",
+                  "  pm.expect(bids[0].amount).to.eql(1500.01);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "GET", "url": "{{Base_URL}}/api/auctions/{{auctionId}}/bids" }
+        },
+        {
+          "name": "Pågående auktion har pris men ingen vinnare",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Pris = högsta bud, ingen vinnare än', () => {",
+                  "  pm.expect(body.ended).to.be.false;",
+                  "  pm.expect(body.currentPrice).to.eql(1500.01);",
+                  "  pm.expect(body.winnerId).to.be.null;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "GET", "url": "{{Base_URL}}/api/auctions/{{auctionId}}" }
+        }
+      ]
+    },
+    {
+      "name": "5. Sluttid (AV-07, AV-08)",
+      "item": [
+        {
+          "name": "Bud efter sluttid ger 400 (AV-07)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Väntar tills den korta auktionen har slutat (plus 1 s marginal)",
+                  "const wait = Math.max(0, new Date(pm.collectionVariables.get('shortEndTime')).getTime() - Date.now() + 1000);",
+                  "setTimeout(() => {}, wait);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Rätt felmeddelande', () => pm.expect(pm.response.json().message).to.eql('Auction has ended.'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"amount\": 500\n}" },
+            "url": "{{Base_URL}}/api/auctions/{{shortAuctionId}}/bids"
+          }
+        },
+        {
+          "name": "Avslutad auktion: giltigt bud vinner (AV-08)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Avslutad, budet före sluttid vinner', () => {",
+                  "  pm.expect(body.ended).to.be.true;",
+                  "  pm.expect(body.currentPrice).to.eql(100);",
+                  "  pm.expect(body.winnerId).to.eql(Number(pm.collectionVariables.get('buyerId')));",
+                  "});",
+                  "pm.test('Det sena budet sparades inte', () => pm.expect(body.bids).to.have.lengthOf(1));"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "GET", "url": "{{Base_URL}}/api/auctions/{{shortAuctionId}}" }
+        },
+        {
+          "name": "Avslutad auktion utan bud har ingen vinnare (AV-08)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Avslutad, inget pris, ingen vinnare', () => {",
+                  "  pm.expect(body.ended).to.be.true;",
+                  "  pm.expect(body.currentPrice).to.be.null;",
+                  "  pm.expect(body.winnerId).to.be.null;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "GET", "url": "{{Base_URL}}/api/auctions/{{emptyAuctionId}}" }
+        }
+      ]
+    },
+    {
+      "name": "6. Utloggning",
+      "item": [
+        {
+          "name": "Logga ut",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('Status 204', () => pm.response.to.have.status(204));"]
+              }
+            }
+          ],
+          "request": { "method": "DELETE", "url": "{{Base_URL}}/api/auth/login" }
+        },
+        {
+          "name": "Bud efter utloggning ger 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('Status 401', () => pm.response.to.have.status(401));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"amount\": 5000\n}" },
+            "url": "{{Base_URL}}/api/auctions/{{auctionId}}/bids"
+          }
+        }
+      ]
+    }
+  ]
+}
