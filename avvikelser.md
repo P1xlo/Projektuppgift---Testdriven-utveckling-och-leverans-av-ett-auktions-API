@@ -119,6 +119,22 @@
 - Förväntat resultat: Budet ska nekas.
 - Faktiskt resultat: 201 Created.
 
+- Orsak: BidRepository.Create hämtade bara `seller_id`, aldrig `end_time`. Budets tid jämfördes inte med sluttiden.
+- Regel: Ett bud måste läggas före auktionens sluttid. Ett bud exakt på sluttiden nekas, eftersom auktionen då räknas som avslutad (`ended = now >= EndTime`).
+- Åtgärd: Ny regel BidRules.ValidateBidTime (`bidTime >= endTime` ger fel). BidRepository hämtar `seller_id` och `end_time` i samma fråga och kontrollerar tiden innan budet sparas.
+- Statuskod: 400 Bad Request med meddelandet "Auction has ended.", samma som övriga budregler.
+- Unit test (AuctionEndTimeTests):
+  - ValidateBidTime_BidAfterEndTime_ShouldReturnError (budet 16:04:54 från avvikelsen).
+  - ValidateBidTime_BidAfterEndTime_ShouldReturnError_Theory (1 s, 164 s, 1 h och 1 dag efter).
+  - Gränsvärde: ValidateBidTime_BidExactlyAtEndTime_ShouldReturnError och ValidateBidTime_BidBeforeEndTime_ShouldBeAccepted (1 s före godkänns).
+  - ValidateBidTime_BidAfterEndTimeInSwedishTime_ShouldReturnError (samma tidpunkt i +01:00).
+- RED: Testerna misslyckades, sena bud gav inget fel.
+- GREEN: Alla 29 enhetstester godkändes.
+- Feländring: Ej genomförd än (förslag: ändra `>=` till `>`, ValidateBidTime_BidExactlyAtEndTime_ShouldReturnError ska då misslyckas).
+- Manuellt omtest i Postman: Ej genomfört än.
+- AI-användning: AI användes som stöd för att hitta felet, skriva tester och kod. Jag har granskat koden och kört testerna.
+- Status: Åtgärdad i kod, väntar på feländring och omtest i Postman.
+
 ## AV-08 - Felaktig vinnare utses
 - Beskrivning: En köpare blir vinnare trots att budet lades efter auktionens sluttid.
 - Auktions-ID: 2 
@@ -129,6 +145,22 @@
 - ended: true
 - winnerId: 2
 - currentPrice: 500
+
+- Orsak: AuctionEndpoints tog det högsta budet (`history.FirstOrDefault()`) som pris och vinnare utan att kontrollera budets tid. Sena bud räknades därför med.
+- Regel: Bara bud som lagts före sluttiden räknas som pris och vinnare. Ingen vinnare utses innan auktionen är slut eller om giltiga bud saknas.
+- Åtgärd: Ny klass AuctionRules med GetHighestValidBid och GetWinnerId. AuctionEndpoints använder dem för `currentPrice` och `winnerId`. Budhistoriken visar fortfarande alla bud.
+- Varför AV-07 inte räcker: Det sena budet på auktion 2 finns redan i databasen och måste ignoreras när vinnaren räknas ut.
+- Unit test (AuctionEndTimeTests):
+  - GetWinnerId_OnlyBidAfterEndTime_ShouldReturnNoWinner (samma fall som avvikelsen).
+  - GetWinnerId_HigherBidAfterEndTime_ShouldNotWin och GetWinnerId_LateBid_ShouldNotWin_Theory (0 s, 1 s och 164 s efter).
+  - GetWinnerId_AuctionEnded_HighestValidBidShouldWin, GetWinnerId_AuctionNotEnded_ShouldReturnNoWinner och GetWinnerId_NoBids_ShouldReturnNoWinner.
+- RED: Testerna misslyckades, det sena budet vann.
+- GREEN: Alla 29 enhetstester godkändes.
+- Förväntat vid omtest av auktion 2: `ended: true`, `winnerId: null`, `currentPrice: null`.
+- Feländring: Ej genomförd än (förslag: ta bort filtret `b.Time < endTime`, testerna för sena bud ska då misslyckas).
+- Manuellt omtest i Postman: Ej genomfört än.
+- AI-användning: AI användes som stöd för att hitta felet, skriva tester och kod. Jag har granskat koden och kört testerna.
+- Status: Åtgärdad i kod, väntar på feländring och omtest i Postman.
 
 
 

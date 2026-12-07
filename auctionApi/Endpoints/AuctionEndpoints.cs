@@ -1,5 +1,6 @@
 using SimpleAuctions.DTOs;
 using SimpleAuctions.Repositories;
+using SimpleAuctions.Rules;
 
 namespace SimpleAuctions.Endpoints;
 
@@ -14,13 +15,15 @@ public static class AuctionEndpoints
             var auction = await auctions.GetById(id);
             if (auction is null) return Results.NotFound();
             var history = await bids.GetByAuction(id);
-            bool ended = DateTimeOffset.UtcNow >= auction.EndTime;
-            var highest = history.FirstOrDefault();
+            var now = DateTimeOffset.UtcNow;
+            bool ended = now >= auction.EndTime;
+            // Bara bud före sluttiden räknas som pris och vinnare (AV-08)
+            var highest = AuctionRules.GetHighestValidBid(history, auction.EndTime);
             return Results.Ok(new
             {
                 auction.Id, auction.Name, auction.EndTime, auction.SellerId,
                 ended, currentPrice = highest?.Amount,
-                winnerId = ended ? highest?.BuyerId : null,
+                winnerId = AuctionRules.GetWinnerId(history, auction.EndTime, now),
                 bids = history
             });
         });

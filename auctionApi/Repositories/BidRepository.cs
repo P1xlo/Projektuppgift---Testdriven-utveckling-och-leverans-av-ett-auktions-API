@@ -31,18 +31,27 @@ public class BidRepository(IConfiguration configuration) : IBidRepository
     {
         await using var connection = new MySqlConnection(connectionString);
         await connection.OpenAsync();
+        // Budets tid, används både för kontrollen och när budet sparas
+        var now = DateTimeOffset.UtcNow;
         await using (var command = new MySqlCommand(
-            "SELECT seller_id FROM auctions WHERE id = @id;", connection))
+            "SELECT seller_id, end_time FROM auctions WHERE id = @id;", connection))
         {
             command.Parameters.AddWithValue("@id", auctionId);
-            // Hämtar säljaren, null betyder att auktionen inte finns
-            var sellerId = await command.ExecuteScalarAsync();
-            if (sellerId is null)
+            // Hämtar säljaren och sluttiden, ingen rad betyder att auktionen inte finns
+            await using var reader = await command.ExecuteReaderAsync();
+            if (!await reader.ReadAsync())
                 return (null, "Auction not found.", false);
+            int sellerId = reader.GetInt32("seller_id");
+            var endTime = new DateTimeOffset(
+                DateTime.SpecifyKind(reader.GetDateTime("end_time"), DateTimeKind.Utc));
             // Säljaren får inte buda på sin egen auktion (AV-05)
-            string? bidderError = BidRules.ValidateBidder(buyerId, Convert.ToInt32(sellerId));
+            string? bidderError = BidRules.ValidateBidder(buyerId, sellerId);
             if (bidderError is not null)
                 return (null, bidderError, true);
+            // Bud efter sluttiden nekas (AV-07)
+            string? timeError = BidRules.ValidateBidTime(now, endTime);
+            if (timeError is not null)
+                return (null, timeError, true);
         }
         // Hämtar det högsta budet för auktionen
         await using var highestCommand = new MySqlCommand(
@@ -61,7 +70,6 @@ public class BidRepository(IConfiguration configuration) : IBidRepository
         if (error is not null)
             return (null, error, true);
 
-        var now = DateTimeOffset.UtcNow;
         await using var insert = new MySqlCommand("""
             INSERT INTO bids (amount, time, buyer_id, auction_id)
             VALUES (@amount, @time, @buyer, @auction);
