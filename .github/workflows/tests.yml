@@ -28,7 +28,17 @@ jobs:
         run: dotnet restore auctionApi.UnitTests/
 
       - name: Run unit tests
-        run: dotnet test auctionApi.UnitTests/ --no-restore --configuration Release
+        run: >
+          dotnet test auctionApi.UnitTests/ --no-restore --configuration Release
+          --logger "trx;LogFileName=unit-tests.trx"
+          --results-directory TestResults
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-results
+          path: TestResults/
 
   api-tests:
     name: Run API Tests
@@ -54,6 +64,7 @@ jobs:
 
   postman-tests:
     name: Run Postman Tests
+    needs: api-tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
