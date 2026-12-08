@@ -72,13 +72,13 @@ jobs:
       mysql:
         image: mysql:8.4
         env:
-          MYSQL_ROOT_PASSWORD: kurslosenord
+          MYSQL_ROOT_PASSWORD: ${{ secrets.TEST_DB_PASSWORD }}
           MYSQL_ROOT_HOST: "%"
           MYSQL_DATABASE: simple_auctions
         ports:
           - 3306:3306
         options: >-
-          --health-cmd="mysqladmin ping -h 127.0.0.1 -u root -pkurslosenord"
+          --health-cmd="mysqladmin ping -h 127.0.0.1"
           --health-interval=5s
           --health-timeout=5s
           --health-retries=20
@@ -86,7 +86,7 @@ jobs:
     env:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_URLS: http://127.0.0.1:5000
-      ConnectionStrings__AuctionDatabase: Server=127.0.0.1;Port=3306;Database=simple_auctions;User ID=root;Password=kurslosenord;
+      ConnectionStrings__AuctionDatabase: Server=127.0.0.1;Port=3306;Database=simple_auctions;User ID=root;Password=${{ secrets.TEST_DB_PASSWORD }};
 
     steps:
       - name: Checkout
@@ -106,11 +106,13 @@ jobs:
         run: npm install -g newman@6
 
       - name: Initialize database
+        env:
+          DB_PASSWORD: ${{ secrets.TEST_DB_PASSWORD }}
         run: |
-          docker exec -i ${{ job.services.mysql.id }} \
-            mysql -u root -pkurslosenord simple_auctions \
+          docker exec -i -e MYSQL_PWD="$DB_PASSWORD" ${{ job.services.mysql.id }} \
+            mysql -u root simple_auctions \
             < Database/script.sql
-
+            
       - name: Restore API
         run: dotnet restore auctionApi/
 
