@@ -29,6 +29,7 @@ jobs:
 
       - name: Run unit tests
         run: dotnet test auctionApi.UnitTests/ --no-restore --configuration Release
+
   api-tests:
     name: Run API Tests
     runs-on: ubuntu-latest
