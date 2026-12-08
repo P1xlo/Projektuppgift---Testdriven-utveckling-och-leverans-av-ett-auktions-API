@@ -7,7 +7,7 @@ public static class BidRules
         if (decimal.Round(amount, 2) != amount)
             return "Amount must have at most two decimal places.";
         // Kontroll att budet är större än 0 (AV-03, AV-04)
-        if (amount <= 0)
+        if (amount < 0)
             return "Bid must be greater than 0.";
         // Kontroll om budet är lägre än eller lika med högsta budet
         if (highestBid.HasValue && amount <= highestBid.Value)
