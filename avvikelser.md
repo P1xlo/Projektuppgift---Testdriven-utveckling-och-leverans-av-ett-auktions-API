@@ -162,6 +162,20 @@
 - AI-användning: AI användes som stöd för att hitta felet, skriva tester och kod. Jag har granskat koden och kört testerna.
 - Status: Åtgärdad i kod, väntar på feländring och omtest i Postman.
 
+## Felsökningsövning - CI-pipeline
+- Typ: Avsiktlig fel i programkoden.
+- Beskrivning: Ändrade villkoret från amount <= 0 till < 0 i BidRules.cs för att kontrollera att CI-pipelinen upptäcker fel.
+- Förväntat resultat: Ett bud på 0 kr ska avvisas.
+- Faktisk resultat: valideringen accepterade ett bud på 0 kr.
+- Testresultat: 27 enhetstester kördes, 26 godkändes och 1 misslyckades och testet Validate_ZeroBid_ShouldReturn-Error misslyckades.
+- API- och Postman-testerna hoppades över.
+- Testresultatet sparades som en artefakt trots felet.
+- Orsak: Felaktigt jämförelsevillkor i programkoden.
+- Åtgärd: Återställde villkoret till amount <= 0 och körde testerna igen.
+- Slutresultat: Alla 27 enhetstester godkändes och samtliga tre CI-jobb lyckades.
+- Branch: sarwar-ci-debug.
+- Pull Request: #8 - stängd utan merge.
+
 
 
 
