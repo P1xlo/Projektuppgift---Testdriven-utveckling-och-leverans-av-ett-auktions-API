@@ -1,0 +1,12 @@
+**/bin
+**/obj
+**/.vs
+**/.vscode
+**/*.user
+**/secrets.json
+**/appsettings.*.json
+.git
+.github
+auctionApi.UnitTests
+auctionApi.ApiTests
+api.log
