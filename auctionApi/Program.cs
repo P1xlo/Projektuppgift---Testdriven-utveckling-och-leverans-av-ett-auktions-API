@@ -30,6 +30,7 @@ app.UseExceptionHandler(new ExceptionHandlerOptions
 });
 app.UseSession();
 app.MapGet("/", () => Results.Ok(new { message = "Simple Auctions API" }));
+app.MapGet("/health", () => Results.Ok()).AllowAnonymous();
 app.MapUserEndpoints();
 app.MapAuthEndpoints();
 app.MapAuctionEndpoints();
