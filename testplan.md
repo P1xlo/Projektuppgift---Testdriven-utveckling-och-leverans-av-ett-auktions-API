@@ -1,0 +1,151 @@
+
+# Testplan – Auktions-API (engelsk auktion)
+
+**Version:** 1.0
+**Ansvarig för dokumentet:** Sarwar
+**Grupp:** Sarwar, Isac, Hamzeh
+**Relaterade dokument:** [regler.md](regler.md), [avvikelser.md](avvikelser.md), testmanus.md
+
+Status: ✅ Finns och körs · 🔜 Planerad
+
+---
+
+## 1. Syfte
+
+Testplanen beskriver hur vi säkerställer att auktions-API:et följer reglerna i
+`regler.md`. Den anger vad som testas, på vilka nivåer, med vilka verktyg, i vilken
+miljö och när testningen räknas som klar.
+
+## 2. Testobjekt
+
+- **System:** REST-API byggt i C#/.NET 10 (Minimal API) med MySQL-databas.
+- **Funktioner som testas:**
+  - registrering, inloggning och utloggning (sessioner);
+  - skapa och visa auktioner;
+  - lägga bud och visa budhistorik;
+  - avslut och vinnare;
+  - nya funktioner enligt `regler.md`: startpris, beskrivning, kategori, status,
+    sortering och filtrering, mina auktioner, mina bud, admin. 🔜
+- **Utanför omfattningen:** betalning, frakt, reservationspris, lösenordsåterställning,
+  prestanda- och lasttester.
+
+## 3. Teststrategi
+
+- **Regelstyrd testning:** varje regel i `regler.md` har ett ID (R-xx). Testerna
+  hänvisar till regel-ID så att det går att spåra från regel till test och tillbaka.
+- **TDD för affärsregler:** ett test skrivs först och ska bli rött. Sedan skrivs koden
+  tills testet blir grönt, och därefter refaktoreras den. Röda och gröna steg syns som
+  separata commits.
+- **Gränsvärden:** belopp och tider testas vid, strax under och strax över gränsen,
+  till exempel bud 0 / 0,01, lika bud / högre bud, och bud exakt på sluttiden.
+- **Manuell testning först, sedan automatisering:** fel som hittas manuellt i Postman
+  dokumenteras som avvikelser och följs av ett automatiskt test (regressionstest).
+- **Testpyramid:** flest snabba enhetstester, färre integrations- och API-tester,
+  och ett fåtal end-to-end-tester via Postman och smoke test.
+
+## 4. Testnivåer
+
+| Nivå | Vad testas | Verktyg | Plats | Status |
+|---|---|---|---|---|
+| Enhetstester | Affärsregler isolerat (`BidRules`, `AuctionRules`) | xUnit | `auctionApi.UnitTests/` | ✅ 27 st |
+| Testdubblar / mockning | Endpoints och logik utan riktig databas | xUnit, NSubstitute | `auctionApi.UnitTests/` | 🔜 |
+| API-tester | HTTP-svar och statuskoder (400, 401, 403) utan databas | xUnit, WebApplicationFactory | `auctionApi.ApiTests/` | ✅ 1 st, 🔜 fler |
+| Integrationstester | API + riktig MySQL-testdatabas | xUnit, WebApplicationFactory, MySQL | `auctionApi.IntegrationTests/` | 🔜 |
+| Systemtester (end-to-end) | Hela flöden via HTTP mot körande API | Postman, Newman | `.github/tests/SimpleAuctions.postman_collection.json` | ✅ |
+| Manuella tester | Utforskande testning och testfall i testmanus | Postman | `testmanus.md` | ✅ / 🔜 |
+| Smoke test | Att driftsatt API svarar efter deploy | curl / Newman i CI | `.github/workflows/tests.yml` | 🔜 |
+| Statisk analys | Kodfel och säkerhetsbrister | CodeQL | GitHub Actions | 🔜 |
+| Beroendekontroll | Kända sårbarheter i NuGet-paket | `dotnet list package --vulnerable` | GitHub Actions | 🔜 |
+
+## 5. Testmiljöer
+
+| Miljö | Databas | Konfiguration | Används för |
+|---|---|---|---|
+| Lokal | MySQL i Docker (`simple_auctions`) | user-secrets | Utveckling, manuella tester |
+| Lokal test | MySQL i Docker (`simple_auctions_test`) | user-secrets / testinställning | Integrationstester 🔜 |
+| CI (GitHub Actions) | MySQL-servicecontainer | GitHub Secrets | Alla automatiska tester |
+| Moln (produktion) | Moln-MySQL | Miljövariabler i molntjänsten | Smoke test efter deploy 🔜 |
+
+Lösenord och anslutningssträngar finns aldrig i koden. De ligger i user-secrets
+lokalt och i GitHub Secrets i CI.
+
+## 6. Testdata
+
+- **Enhetstester:** data skapas direkt i testet (Arrange). Ingen databas.
+- **API-tester:** en falsk anslutningssträng används, eftersom testerna inte når databasen.
+- **Integrationstester:** testdatabasen töms och fylls med känd data före varje test,
+  så att testerna är oberoende av varandra och kan köras i valfri ordning. 🔜
+- **Postman:** skapar egna användare och auktioner med unika e-postadresser per körning.
+- **Testdata för gränsfall:** 0, 0,01, negativa belopp, tre decimaler, lika bud,
+  tid exakt på sluttiden, auktion utan bud, auktion med ett bud.
+
+## 7. Spårbarhet
+
+| Regel | Testas av |
+|---|---|
+| R-20 Bud > 0 | `PositiveBidTests` |
+| R-22 Strikt högre bud | `BidAmountTests` |
+| R-25 Säljaren får inte buda | `SellerBidTests` |
+| R-26 Bud före sluttid | `AuctionEndTimeTests` |
+| R-41, R-43 Vinnare och inga bud | `AuctionEndTimeTests` |
+| Tom body ger 400 (AV-06) | `BidEndpointTests` |
+| R-01 till R-05 Inloggning och behörighet | Postman-samlingen |
+
+Tabellen uppdateras när nya funktioner och tester läggs till.
+
+## 8. CI-pipeline
+
+Workflow: `.github/workflows/tests.yml`. Körs vid pull request mot `main` och manuellt.
+
+```
+unit-tests → api-tests → postman-tests → (🔜 deploy → smoke test)
+```
+
+- Varje jobb körs bara om det föregående har lyckats (`needs`).
+- Testresultat sparas som artefakter (`.trx` och JUnit-XML), även när tester fallerar
+  (`if: always()`).
+- En pull request får inte mergas om pipelinen är röd.
+- 🔜 Push till `main` ska starta deploy, men bara efter godkända tester.
+
+## 9. Ingångs- och utgångskriterier
+
+**Ingångskriterier (när testning kan börja):**
+- Regeln finns beskriven i `regler.md` med ett ID.
+- Koden bygger utan fel.
+- Testmiljön (databas och konfiguration) finns tillgänglig.
+
+**Utgångskriterier (när testningen är klar):**
+- Alla automatiska tester är gröna i CI.
+- Alla ✅-regler i `regler.md` har minst ett test.
+- Alla avvikelser i `avvikelser.md` har status *Åtgärdad* och är omtestade, eller
+  har en motiverad kvarvarande risk.
+- Smoke test mot driftsatt API är grönt. 🔜
+
+## 10. Avvikelsehantering
+
+1. En avvikelse upptäcks (manuellt test, automatiskt test eller CI).
+2. Den dokumenteras i `avvikelser.md` med ID (AV-xx), förväntat och faktiskt resultat
+   och regel-ID.
+3. Ett test skrivs som återskapar felet (rött).
+4. Koden rättas (grönt).
+5. Omtest görs i Postman och vid behov med en avsiktlig feländring.
+6. Status sätts till *Åtgärdad*.
+
+## 11. Risker
+
+| Risk | Påverkan | Åtgärd |
+|---|---|---|
+| Samtidiga bud kan läsa samma högsta bud | Två bud med samma belopp kan sparas | Transaktion med `SELECT … FOR UPDATE` 🔜 |
+| Inga integrationstester ännu | SQL-fel upptäcks bara i Postman | Integrationstester mot testdatabas 🔜 |
+| Tester som är beroende av lokal konfiguration | Gröna lokalt, röda i CI | Testerna sätter egen konfiguration (åtgärdat för API-testerna) |
+| Gamla ogiltiga bud finns kvar i databasen | Felaktig data vid manuella tester | Återställ testdatabasen före testning |
+| Sessioner lagras i minnet | Utloggning vid omstart | Accepterad risk (avgränsning i `regler.md`) |
+| Ingen begränsning av inloggningsförsök | Lösenord kan gissas | Beskrivs som kvarvarande säkerhetsrisk |
+
+## 12. Roller
+
+| Person | Ansvar |
+|---|---|
+| Sarwar | `regler.md`, testplan, testmanus, dokumentation, AV-01, AV-02, AV-06 |
+| Isac | Nya funktioner med TDD, AV-07, AV-08 |
+| Hamzeh | Integrationstester, mockning, API-tester för auth, CI/CD, AV-03, AV-04, AV-05 |
