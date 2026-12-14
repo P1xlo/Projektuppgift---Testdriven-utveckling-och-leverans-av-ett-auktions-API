@@ -96,7 +96,7 @@ Status: ✅ Implementerad och testad · 🔜 Planerad
 | R-52 | Listan kan filtreras på kategori och status. | 🔜 |
 | R-53 | Listan kan sorteras på sluttid, nuvarande pris och antal bud. | 🔜 |
 | R-54 | `GET /api/auctions/{id}` visar auktionen, status, nuvarande pris, vinnare och budhistorik. | ✅ |
-| R-55 | Budhistoriken visas i tidsordning, senaste först. | 🔜 (idag sorterad efter belopp) |
+| R-55 | Budhistoriken visas i tidsordning, senaste först. | ✅ |
 | R-56 | "Mina auktioner" visar säljarens alla auktioner, även ej påbörjade och avslutade, med och utan bud. | 🔜 |
 | R-57 | "Mina bud" visar alla auktioner användaren budat på, även avslutade. | 🔜 |
 

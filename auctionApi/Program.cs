@@ -32,7 +32,10 @@ app.UseExceptionHandler(new ExceptionHandlerOptions
 {
     StatusCodeSelector = ex => ex is BadHttpRequestException badRequest
     ? badRequest.StatusCode
-    : StatusCodes.Status500InternalServerError
+    : StatusCodes.Status500InternalServerError,
+    // Felaktiga anrop från klienten (t.ex. tom body) är väntade 400, de loggas inte som fel.
+    // Riktiga serverfel (500) loggas fortfarande.
+    SuppressDiagnosticsCallback = context => context.Exception is BadHttpRequestException
 });
 app.UseSession();
 app.MapGet("/", () => Results.Ok(new { message = "Simple Auctions API" }));

@@ -15,7 +15,7 @@ public class BidRepository(IConfiguration configuration) : IBidRepository
         await connection.OpenAsync();
         await using var command = new MySqlCommand("""
             SELECT id, amount, time, buyer_id, auction_id FROM bids
-            WHERE auction_id = @auction ORDER BY amount DESC, id;
+            WHERE auction_id = @auction ORDER BY time, id;
             """, connection);
         command.Parameters.AddWithValue("@auction", auctionId);
         await using var reader = await command.ExecuteReaderAsync();
@@ -96,7 +96,7 @@ public class BidRepository(IConfiguration configuration) : IBidRepository
         await connection.OpenAsync();
         await using var command = new MySqlCommand("""
             SELECT id, amount, time, buyer_id, auction_id FROM bids
-            WHERE buyer_id = @buyer ORDER BY time DESC, id DESC;
+            WHERE buyer_id = @buyer ORDER BY time, id;
             """, connection);
         command.Parameters.AddWithValue("@buyer", buyerId);
         await using var reader = await command.ExecuteReaderAsync();
