@@ -10,6 +10,9 @@ builder.Services.AddScoped<UserRepository>();
 builder.Services.AddScoped<AuctionRepository>();
 builder.Services.AddScoped<BidRepository>();
 builder.Services.AddScoped<CategoryRepository>();
+// Interfaces så att bud-endpoints kan testas med NSubstitute
+builder.Services.AddScoped<IBidRepository, BidRepository>();
+builder.Services.AddScoped<IAuctionRepository, AuctionRepository>();
 // Status skickas som text ("ongoing") i stället för siffra
 builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)));
