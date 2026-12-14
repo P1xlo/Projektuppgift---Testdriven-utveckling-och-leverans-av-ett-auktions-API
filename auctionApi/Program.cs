@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Identity;
 using SimpleAuctions.Endpoints;
 using SimpleAuctions.Models;
@@ -7,6 +9,10 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddScoped<UserRepository>();
 builder.Services.AddScoped<AuctionRepository>();
 builder.Services.AddScoped<BidRepository>();
+builder.Services.AddScoped<CategoryRepository>();
+// Status skickas som text ("ongoing") i stället för siffra
+builder.Services.ConfigureHttpJsonOptions(options =>
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)));
 builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.AddDistributedMemoryCache();
 builder.Services.AddSession(options =>
@@ -35,6 +41,8 @@ app.MapUserEndpoints();
 app.MapAuthEndpoints();
 app.MapAuctionEndpoints();
 app.MapBidEndpoints();
+app.MapMeEndpoints();
+app.MapCategoryEndpoints();
 app.Run();
 
 // Gör program tillgänglig för integrationstester

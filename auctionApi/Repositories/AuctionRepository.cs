@@ -1,24 +1,45 @@
 using MySqlConnector;
+using SimpleAuctions.DTOs;
 using SimpleAuctions.Models;
 
 namespace SimpleAuctions.Repositories;
 
-public class AuctionRepository(IConfiguration configuration)
+public class AuctionRepository(IConfiguration configuration) : IAuctionRepository
 {
     private readonly string connectionString = configuration.GetConnectionString("AuctionDatabase")
         ?? throw new InvalidOperationException("Missing ConnectionStrings:AuctionDatabase.");
 
-    public async Task<List<Auction>> GetAll()
+    // Samma kolumner i alla frågor, så att ReadAuction alltid hittar dem
+    private const string Columns = """
+        a.id, a.name, a.description, a.start_price, a.start_time, a.end_time,
+        a.seller_id, a.category_id, a.cancelled_at, a.cancelled_by
+        """;
+
+    // Nuvarande pris: högsta budet före sluttiden (samma regel som AV-08)
+    private const string CurrentPrice = """
+        (SELECT MAX(b.amount) FROM bids b
+         WHERE b.auction_id = a.id AND b.time < a.end_time) AS current_price
+        """;
+
+    public async Task<List<(Auction Auction, decimal? CurrentPrice)>> GetAll()
     {
         await using var connection = new MySqlConnection(connectionString);
         await connection.OpenAsync();
         await using var command = new MySqlCommand(
-            "SELECT id, name, end_time, seller_id FROM auctions ORDER BY id;", connection);
-        await using var reader = await command.ExecuteReaderAsync();
-        List<Auction> auctions = [];
-        while (await reader.ReadAsync())
-            auctions.Add(ReadAuction(reader));
-        return auctions;
+            $"SELECT {Columns}, {CurrentPrice} FROM auctions a ORDER BY a.id;", connection);
+        return await ReadWithPrice(command);
+    }
+
+    // Mina auktioner
+    public async Task<List<(Auction Auction, decimal? CurrentPrice)>> GetBySeller(int sellerId)
+    {
+        await using var connection = new MySqlConnection(connectionString);
+        await connection.OpenAsync();
+        await using var command = new MySqlCommand(
+            $"SELECT {Columns}, {CurrentPrice} FROM auctions a WHERE a.seller_id = @seller ORDER BY a.end_time;",
+            connection);
+        command.Parameters.AddWithValue("@seller", sellerId);
+        return await ReadWithPrice(command);
     }
 
     public async Task<Auction?> GetById(int id)
@@ -26,28 +47,78 @@ public class AuctionRepository(IConfiguration configuration)
         await using var connection = new MySqlConnection(connectionString);
         await connection.OpenAsync();
         await using var command = new MySqlCommand(
-            "SELECT id, name, end_time, seller_id FROM auctions WHERE id = @id;", connection);
+            $"SELECT {Columns} FROM auctions a WHERE a.id = @id;", connection);
         command.Parameters.AddWithValue("@id", id);
         await using var reader = await command.ExecuteReaderAsync();
         return await reader.ReadAsync() ? ReadAuction(reader) : null;
     }
 
-    public async Task<Auction> Create(string name, DateTimeOffset endTime, int sellerId)
+    public async Task<Auction> Create(CreateAuctionDto data, DateTimeOffset startTime, int sellerId)
     {
         await using var connection = new MySqlConnection(connectionString);
         await connection.OpenAsync();
         await using var command = new MySqlCommand("""
-            INSERT INTO auctions (name, end_time, seller_id) VALUES (@name, @end, @seller);
+            INSERT INTO auctions (name, description, start_price, start_time, end_time, seller_id, category_id)
+            VALUES (@name, @description, @startPrice, @start, @end, @seller, @category);
             """, connection);
+        string name = data.Name.Trim();
+        string? description = string.IsNullOrWhiteSpace(data.Description) ? null : data.Description.Trim();
         command.Parameters.AddWithValue("@name", name);
-        command.Parameters.AddWithValue("@end", endTime.UtcDateTime);
+        command.Parameters.AddWithValue("@description", description);
+        command.Parameters.AddWithValue("@startPrice", data.StartPrice);
+        command.Parameters.AddWithValue("@start", startTime.UtcDateTime);
+        command.Parameters.AddWithValue("@end", data.EndTime.UtcDateTime);
         command.Parameters.AddWithValue("@seller", sellerId);
+        command.Parameters.AddWithValue("@category", data.CategoryId);
         await command.ExecuteNonQueryAsync();
-        return new Auction(checked((int)command.LastInsertedId), name, endTime.ToUniversalTime(), sellerId);
+        return new Auction(checked((int)command.LastInsertedId), name, description, data.StartPrice,
+            startTime.ToUniversalTime(), data.EndTime.ToUniversalTime(), sellerId, data.CategoryId);
     }
 
-    private static Auction ReadAuction(MySqlDataReader reader) => new(
-        reader.GetInt32("id"), reader.GetString("name"),
-        new DateTimeOffset(DateTime.SpecifyKind(reader.GetDateTime("end_time"), DateTimeKind.Utc)),
-        reader.GetInt32("seller_id"));
+    // Villkoren i WHERE gör att två admins inte kan avbryta samma auktion samtidigt
+    public async Task<bool> Cancel(int id, int adminId, DateTimeOffset now)
+    {
+        await using var connection = new MySqlConnection(connectionString);
+        await connection.OpenAsync();
+        await using var command = new MySqlCommand("""
+            UPDATE auctions SET cancelled_at = @now, cancelled_by = @admin
+            WHERE id = @id AND cancelled_at IS NULL AND end_time > @now;
+            """, connection);
+        command.Parameters.AddWithValue("@now", now.UtcDateTime);
+        command.Parameters.AddWithValue("@admin", adminId);
+        command.Parameters.AddWithValue("@id", id);
+        return await command.ExecuteNonQueryAsync() == 1;
+    }
+
+    private static async Task<List<(Auction, decimal?)>> ReadWithPrice(MySqlCommand command)
+    {
+        await using var reader = await command.ExecuteReaderAsync();
+        List<(Auction, decimal?)> auctions = [];
+        while (await reader.ReadAsync())
+        {
+            decimal? price = reader.IsDBNull(reader.GetOrdinal("current_price"))
+                ? null : reader.GetDecimal("current_price");
+            auctions.Add((ReadAuction(reader), price));
+        }
+        return auctions;
+    }
+
+    private static DateTimeOffset Utc(DateTime value) =>
+        new(DateTime.SpecifyKind(value, DateTimeKind.Utc));
+
+    private static Auction ReadAuction(MySqlDataReader reader)
+    {
+        int Ordinal(string name) => reader.GetOrdinal(name);
+        return new Auction(
+            reader.GetInt32("id"),
+            reader.GetString("name"),
+            reader.IsDBNull(Ordinal("description")) ? null : reader.GetString("description"),
+            reader.GetDecimal("start_price"),
+            Utc(reader.GetDateTime("start_time")),
+            Utc(reader.GetDateTime("end_time")),
+            reader.GetInt32("seller_id"),
+            reader.IsDBNull(Ordinal("category_id")) ? null : reader.GetInt32("category_id"),
+            reader.IsDBNull(Ordinal("cancelled_at")) ? null : Utc(reader.GetDateTime("cancelled_at")),
+            reader.IsDBNull(Ordinal("cancelled_by")) ? null : reader.GetInt32("cancelled_by"));
+    }
 }
