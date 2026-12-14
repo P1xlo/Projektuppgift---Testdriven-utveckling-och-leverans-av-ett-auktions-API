@@ -35,7 +35,7 @@ public class BidEndpointsMockTests
         // Arrange - ingen användare i sessionen
         var repository = Substitute.For<IBidRepository>();
         var context = CreateContext(null);
-        // Act
+        // Act - anropar endpointen direkt
         IResult result = await BidEndpoints.CreateBidAsync(1, new CreateBidDto(500m), context, repository);
         // Assert - 401 och repositoryt anropas aldrig
         var status = Assert.IsAssignableFrom<IStatusCodeHttpResult>(result);
@@ -52,7 +52,7 @@ public class BidEndpointsMockTests
         var bid = new Bid(10, 500m, DateTimeOffset.UtcNow, 7, 1);
         repository.Create(1, 500m, 7).Returns(Task.FromResult<(Bid?, string?, bool)>((bid, null, true)));
         var context = CreateContext(7);
-        // Act
+        // Act - anropar endpointen direkt
         IResult result = await BidEndpoints.CreateBidAsync(1, new CreateBidDto(500m), context, repository);
         // Assert - 201, rätt bud i svaret och rätt köpare skickades vidare
         var status = Assert.IsAssignableFrom<IStatusCodeHttpResult>(result);
@@ -70,7 +70,7 @@ public class BidEndpointsMockTests
         var repository = Substitute.For<IBidRepository>();
         repository.Create(99, 500m, 7).Returns(Task.FromResult<(Bid?, string?, bool)>((null, "Auction not found.", false)));
         var context = CreateContext(7);
-        // Act
+        // Act - anropar endpointen direkt
         IResult result = await BidEndpoints.CreateBidAsync(99, new CreateBidDto(500m), context, repository);
         // Assert
         var status = Assert.IsAssignableFrom<IStatusCodeHttpResult>(result);
@@ -85,7 +85,7 @@ public class BidEndpointsMockTests
         var repository = Substitute.For<IBidRepository>();
         repository.Create(1, 0m, 7).Returns(Task.FromResult<(Bid?, string?, bool)>((null, "Bid must be greater than 0.", true)));
         var context = CreateContext(7);
-        // Act
+        // Act - anropar endpointen direkt
         IResult result = await BidEndpoints.CreateBidAsync(1, new CreateBidDto(0m), context, repository);
         // Assert
         var status = Assert.IsAssignableFrom<IStatusCodeHttpResult>(result);
@@ -100,7 +100,7 @@ public class BidEndpointsMockTests
         var auctions = Substitute.For<IAuctionRepository>();
         var bids = Substitute.For<IBidRepository>();
         auctions.GetById(99).Returns(Task.FromResult<Auction?>(null));
-        // Act
+        // Act - anropar endpointen direkt
         IResult result = await BidEndpoints.GetBidsAsync(99, auctions, bids);
         // Assert - 404 och budlistan hämtas aldrig
         var status = Assert.IsAssignableFrom<IStatusCodeHttpResult>(result);
@@ -118,7 +118,7 @@ public class BidEndpointsMockTests
         var list = new List<Bid> { new(10, 500m, DateTimeOffset.UtcNow, 7, 1) };
         auctions.GetById(1).Returns(Task.FromResult<Auction?>(CreateAuction(1)));
         bids.GetByAuction(1).Returns(Task.FromResult(list));
-        // Act
+        // Act - anropar endpointen direkt
         IResult result = await BidEndpoints.GetBidsAsync(1, auctions, bids);
         // Assert - 200 och samma lista som repositoryt gav
         var status = Assert.IsAssignableFrom<IStatusCodeHttpResult>(result);
