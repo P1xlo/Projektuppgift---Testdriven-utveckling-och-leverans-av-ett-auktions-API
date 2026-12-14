@@ -1,3 +1,6 @@
+CREATE DATABASE IF NOT EXISTS simple_auctions CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE simple_auctions;
+
 create table if not exists categories
 (
     id   int auto_increment
