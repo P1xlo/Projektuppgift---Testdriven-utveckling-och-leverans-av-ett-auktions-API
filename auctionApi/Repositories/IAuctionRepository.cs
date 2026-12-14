@@ -17,8 +17,4 @@ public interface IAuctionRepository
 
     // Admin avbryter, false om auktionen redan är avbruten eller avslutad
     Task<bool> Cancel(int id, int adminId, DateTimeOffset now);
-
-    // Sortering och filtrering i SQL (version B)
-    Task<List<(Auction Auction, decimal? CurrentPrice)>> Search(AuctionQuery query,
-        AuctionStatus? status, DateTimeOffset now);
 }

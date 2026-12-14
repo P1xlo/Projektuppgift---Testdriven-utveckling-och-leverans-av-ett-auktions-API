@@ -90,56 +90,6 @@ public class AuctionRepository(IConfiguration configuration) : IAuctionRepositor
         return await command.ExecuteNonQueryAsync() == 1;
     }
 
-    // Version B av sortering och filtrering: i SQL
-    // ORDER BY kan inte vara en parameter, därför en vitlista med fasta kolumnnamn
-    private static readonly Dictionary<string, string> SortColumns = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["endTime"] = "a.end_time",
-        ["startTime"] = "a.start_time",
-        ["name"] = "a.name",
-        ["price"] = "COALESCE(current_price, a.start_price)"
-    };
-
-    public async Task<List<(Auction Auction, decimal? CurrentPrice)>> Search(AuctionQuery query,
-        AuctionStatus? status, DateTimeOffset now)
-    {
-        await using var connection = new MySqlConnection(connectionString);
-        await connection.OpenAsync();
-        await using var command = new MySqlCommand { Connection = connection };
-        List<string> where = [];
-        if (query.Category is int category)
-        {
-            where.Add("a.category_id = @category");
-            command.Parameters.AddWithValue("@category", category);
-        }
-        if (!string.IsNullOrWhiteSpace(query.Search))
-        {
-            where.Add("(a.name LIKE @search OR a.description LIKE @search)");
-            // % och _ i söktexten ska tolkas som vanliga tecken
-            string escaped = query.Search.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
-            command.Parameters.AddWithValue("@search", $"%{escaped}%");
-        }
-        // Samma regler som AuctionRules.GetStatus, måste hållas i synk
-        if (status is not null)
-        {
-            where.Add(status switch
-            {
-                AuctionStatus.NotStarted => "(a.cancelled_at IS NULL AND @now < a.start_time)",
-                AuctionStatus.Ongoing => "(a.cancelled_at IS NULL AND @now >= a.start_time AND @now < a.end_time)",
-                _ => "(a.cancelled_at IS NOT NULL OR @now >= a.end_time)"
-            });
-            command.Parameters.AddWithValue("@now", now.UtcDateTime);
-        }
-        string orderBy = SortColumns.GetValueOrDefault(query.Sort ?? "endTime", "a.end_time");
-        string direction = string.Equals(query.Order, "desc", StringComparison.OrdinalIgnoreCase) ? "DESC" : "ASC";
-        command.CommandText = $"""
-            SELECT {Columns}, {CurrentPrice} FROM auctions a
-            {(where.Count > 0 ? "WHERE " + string.Join(" AND ", where) : "")}
-            ORDER BY {orderBy} {direction}, a.id;
-            """;
-        return await ReadWithPrice(command);
-    }
-
     private static async Task<List<(Auction, decimal?)>> ReadWithPrice(MySqlCommand command)
     {
         await using var reader = await command.ExecuteReaderAsync();

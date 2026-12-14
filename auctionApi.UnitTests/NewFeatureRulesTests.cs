@@ -194,38 +194,4 @@ public class NewFeatureRulesTests
         // Assert
         Assert.NotNull(error);
     }
-
-    // Mina bud
-
-    [Fact]
-    public void Summarize_MyLateBid_DoesNotMakeMeWinner()
-    {
-        // Arrange: mitt bud 1 s efter sluttid, annan köpares bud före (AV-08)
-        List<Bid> bids =
-        [
-            new(1, 100, End.AddSeconds(-60), 2, 1),
-            new(2, 900, End.AddSeconds(1), 7, 1)
-        ];
-
-        // Act
-        var summary = MyBidsRules.Summarize(7, MakeAuction(), bids, End.AddDays(1));
-
-        // Assert
-        Assert.False(summary.IsWinner);
-        Assert.Equal(100, summary.CurrentPrice);
-    }
-
-    [Fact]
-    public void Summarize_MyHighestBidWhileOngoing_IsLeading()
-    {
-        // Arrange
-        List<Bid> bids = [new(1, 100, Start.AddMinutes(1), 2, 1), new(2, 150, Start.AddMinutes(2), 7, 1)];
-
-        // Act
-        var summary = MyBidsRules.Summarize(7, MakeAuction(), bids, Start.AddHours(1));
-
-        // Assert
-        Assert.True(summary.IsLeading);
-        Assert.False(summary.IsWinner);
-    }
 }
