@@ -761,9 +761,14 @@
             { "listen": "test", "script": { "type": "text/javascript", "exec": [
               "pm.test('Status 200', () => pm.response.to.have.status(200));",
               "const bids = pm.response.json();",
-              "pm.test('Två godkända bud, högst först', () => {",
+              "pm.test('Två godkända bud, äldst först', () => {",
               "  pm.expect(bids).to.have.lengthOf(2);",
-              "  pm.expect(bids[0].amount).to.eql(1500.01);",
+              "  pm.expect(bids[0].amount).to.eql(1500);",
+              "  pm.expect(bids[1].amount).to.eql(1500.01);",
+              "});",
+              "pm.test('Sorterat på tid, stigande', () => {",
+              "  for (let i = 1; i < bids.length; i++)",
+              "    pm.expect(new Date(bids[i].time).getTime()).to.be.at.least(new Date(bids[i - 1].time).getTime());",
               "});"
             ] } }
           ],
@@ -801,9 +806,9 @@
               "    .forEach(key => pm.expect(ids).to.include(Number(pm.collectionVariables.get(key))));",
               "  pm.expect(ids).to.not.include(Number(pm.collectionVariables.get('futureAuctionId')));",
               "});",
-              "pm.test('Nyaste budet först', () => {",
+              "pm.test('Äldsta budet först', () => {",
               "  for (let i = 1; i < bids.length; i++)",
-              "    pm.expect(new Date(bids[i - 1].time).getTime()).to.be.at.least(new Date(bids[i].time).getTime());",
+              "    pm.expect(new Date(bids[i].time).getTime()).to.be.at.least(new Date(bids[i - 1].time).getTime());",
               "});"
             ] } }
           ],
