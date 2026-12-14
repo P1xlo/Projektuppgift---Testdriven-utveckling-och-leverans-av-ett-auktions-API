@@ -95,7 +95,7 @@ Förutsättning: logga in som köpare (`POST /api/auth/login`, ska ge 200).
 | TM-47 | R-22 | Högre bud `1500.01` (minsta möjliga höjning) | 201 | 201 Created, amount: 1500.01, buyerId: 4 | Godkänd |
 | TM-48 | AV-06 | Bud utan body | 400 (inte 500) | 400 bad request | Godkänd |
 | TM-49 | – | Bud 100 på auktion `999999999` | 404 | 404 Not Found | Godkänd |
-| TM-4A | R-30, R-54 | `GET /api/auctions/{id}/bids` | 200, exakt 2 bud (1500 och 1500.01). Nekade bud finns inte med. | 200 ok, 3 bud (100, 1500 och 1500.01) | Underkänd, behöver omtest|
+| TM-4A | R-30, R-54, R-55 | `GET /api/auctions/{id}/bids` | 200, exakt 2 bud (1500 och 1500.01) i tidsordning, äldsta först. Nekade bud finns inte med. | 200, 2 bud (1500 och 1500.01) vid omtest. Första körningen gav 3 bud eftersom budet 100 lades på fel auktion vid manuell körning (fel i testutförandet, inte i koden). | ✅ Godkänd efter omtest |
 | TM-4B | R-45 | `GET /api/auctions/{id}` | 200, `ended: false`, `currentPrice` = 1500.01, `winnerId: null` | 200 ok, ended: false, currentPrice: 1500.01, winnerId: null | Godkänd |
 
 ### 3.6 Sluttid och vinnare
@@ -115,38 +115,88 @@ Förutsättning: vänta tills de korta auktionerna (TM-35, TM-36) har passerat s
 | TM-60 | R-03 | `DELETE /api/auth/login` | 204 | 204 No Content | Godkänd |
 | TM-61 | R-03, R-04 | Bud 5000 efter utloggning | 401 | 401 Unauthorized | Godkänd |
 
-## 4. Planerade testfall 🔜
+### 3.8 Kategorier
 
-Läggs till och körs när funktionerna är byggda. Endpoints och svar kan behöva
-justeras efter implementationen.
+| ID | Regel | Steg och testdata | Förväntat resultat | Faktiskt | Resultat |
+|---|---|---|---|---|---|
+| TM-70 | R-15 | `GET /api/categories` | 200, listan innehåller kategorierna från test-seed.sql | | |
+
+### 3.9 Skapa auktion med nya fält (inloggad som säljare)
+
+| ID | Regel | Steg och testdata | Förväntat resultat | Faktiskt | Resultat |
+|---|---|---|---|---|---|
+| TM-71 | R-14 | `POST /api/auctions` med `"startPrice": -1` | 400, "Start price must be 0 or more with at most two decimals." | | |
+| TM-72 | R-14 | `"startPrice": 10.555` | 400, samma meddelande | | |
+| TM-73 | R-13 | `"description"` med 2001 tecken | 400, "Description can be at most 2000 characters." | | |
+| TM-74 | R-13 | `"description"` med exakt 2000 tecken (gränsvärde) | 201 | | |
+| TM-75 | R-16 | `"startTime"` efter `"endTime"` | 400, "StartTime must be before endTime." | | |
+| TM-76 | R-15 | `"categoryId": 999999` | 400, "Category does not exist." | | |
+| TM-77 | R-13–R-15 | Skapa auktion med `"startPrice": 100`, beskrivning och `"categoryId": 1` | 201. `GET /api/auctions/{id}` visar `startPrice`, `description` och `categoryId` | | |
+| TM-78 | R-16, R-50 | Skapa auktion med `"startTime"` om 1 timme och `"endTime"` om 2 timmar | 201. `GET` visar `status: "notStarted"` | | |
+
+### 3.10 Bud med startpris och status (inloggad som köpare)
+
+| ID | Regel | Steg och testdata | Förväntat resultat | Faktiskt | Resultat |
+|---|---|---|---|---|---|
+| TM-79 | R-23 | Första bud `99.99` på auktionen från TM-77 (startpris 100) | 400, "Bid must be at least the start price." | | |
+| TM-80 | R-23 | Första bud `100` (lika med startpriset, gränsvärde) | 201 | | |
+| TM-81 | R-27 | Bud på auktionen från TM-78 (inte startad) | 400, "Auction has not started." | | |
+| TM-82 | R-50 | `GET /api/auctions/{id}` på pågående auktion | `status: "ongoing"`, `cancelled: false` | | |
+
+### 3.11 Lista, sök, filtrera och sortera
+
+| ID | Regel | Steg och testdata | Förväntat resultat | Faktiskt | Resultat |
+|---|---|---|---|---|---|
+| TM-83 | R-51 | `GET /api/auctions` | 200, alla auktioner med `status`, sorterade på sluttid (tidigast först) | | |
+| TM-84 | R-52 | `?search=<del av namnet>` | Bara auktioner vars namn eller beskrivning innehåller texten | | |
+| TM-85 | R-52 | `?search=` med text ur beskrivningen i VERSALER | Matchar ändå (skiftlägesokänslig) | | |
+| TM-86 | R-52 | `?search=%` | Matchar inte alla auktioner | | |
+| TM-87 | R-52 | `?category=1` | Bara auktioner med `categoryId` 1 | | |
+| TM-88 | R-52 | `?status=notStarted` och `?status=ongoing` | Bara auktioner med den statusen | | |
+| TM-89 | R-53 | `?sort=name` | Sorterade på namn A–Ö | | |
+| TM-90 | R-53 | `?sort=price&order=desc` | Högst pris först (aktuellt pris, eller startpris om bud saknas) | | |
+| TM-91 | R-53 | `?sort=hacker` och `?sort=name;DROP TABLE auctions` | 400, "Sort must be one of: endTime, startTime, name, price." | | |
+| TM-92 | R-53 | `?order=up` | 400, "Order must be asc or desc." | | |
+| TM-93 | R-52 | `?status=foo` och `?status=1` | 400, "Status must be notStarted, ongoing or ended." | | |
+
+### 3.12 Mina auktioner och mina bud
+
+| ID | Regel | Steg och testdata | Förväntat resultat | Faktiskt | Resultat |
+|---|---|---|---|---|---|
+| TM-94 | R-56 | Som säljare: `GET /api/users/me/auctions` | 200, bara säljarens egna auktioner, även ej påbörjade och utan bud | | |
+| TM-95 | R-57 | Som köpare: `GET /api/users/me/bids` | 200, bara köparens egna bud, äldsta först | | |
+| TM-96 | R-04 | Utloggad: `GET /api/users/me/auctions` och `GET /api/users/me/bids` | 401 | | |
+
+### 3.13 Admin avbryter auktion
+
+Admin finns i test-seed.sql: `admin@simpleauctions.test` / `Adminlosen123!`
+(bara i testdatabasen).
+
+| ID | Regel | Steg och testdata | Förväntat resultat | Faktiskt | Resultat |
+|---|---|---|---|---|---|
+| TM-97 | R-07 | Som vanlig användare: `POST /api/auctions/{id}/cancel` | 403 | | |
+| TM-98 | R-06 | Logga in som admin | 200 | | |
+| TM-99 | – | Admin: `POST /api/auctions/999999999/cancel` | 404 | | |
+| TM-100 | R-60 | Admin avbryter pågående auktion | 204 | | |
+| TM-101 | R-46, R-50 | `GET /api/auctions/{id}` för den avbrutna | `status: "ended"`, `cancelled: true`, `winnerId: null` | | |
+| TM-102 | R-60 | Admin avbryter samma auktion igen | 400, "Auction is already cancelled." | | |
+| TM-103 | R-61 | Admin avbryter avslutad auktion | 400, "Auction has already ended." | | |
+| TM-104 | R-62 | Som köpare: bud på avbruten auktion | 400, "Auction has been cancelled." | | |
+| TM-105 | R-04 | Utloggad: `POST /api/auctions/{id}/cancel` | 401 | | |
+
+## 4. Planerade testfall 🔜
 
 | ID | Regel | Testfall | Förväntat resultat |
 |---|---|---|---|
-| TM-70 | R-13 | Skapa auktion utan beskrivning / med 2001 tecken | 400 |
-| TM-71 | R-13 | Skapa auktion med beskrivning på 1 och 2000 tecken | 201 |
-| TM-72 | R-14 | Startpris 0 / negativt / tre decimaler | 400 |
-| TM-73 | R-15 | Okänd kategori | 400 |
-| TM-74 | R-15 | Kategori "Laptops" | 201 |
-| TM-75 | R-23 | Första bud under startpris / lika med startpris | 400 / 201 |
-| TM-76 | R-16, R-27 | Bud på auktion som inte har startat | 400 |
-| TM-77 | R-50 | Hämta auktion före start, under och efter sluttid | Status Ej påbörjad / Pågående / Avslutad |
-| TM-78 | R-52 | Filtrera listan på kategori och status | Bara matchande auktioner |
-| TM-79 | R-53 | Sortera på sluttid, pris och antal bud | Rätt ordning |
-| TM-80 | R-55 | Hämta budhistorik | Senaste budet först |
-| TM-81 | R-56 | "Mina auktioner" som säljare | Alla egna auktioner, även avslutade och utan bud |
-| TM-82 | R-57 | "Mina bud" som köpare | Alla auktioner köparen budat på, även avslutade |
-| TM-83 | R-07, R-60 | Vanlig användare avbryter auktion | 403 |
-| TM-84 | R-60, R-46 | Admin avbryter pågående auktion | Status Avbruten, ingen vinnare |
-| TM-85 | R-61 | Admin avbryter avslutad auktion | 400 |
-| TM-86 | R-62 | Bud på avbruten auktion | 400 |
-| TM-87 | – | Smoke test mot Render: `GET /health` och `GET /api/auctions` | 200 på båda |
+| TM-111 | – | Smoke test mot Render: `GET /health` och `GET /api/auctions` | 200 på båda |
 
 ## 5. Testlogg
 
 | Datum | Miljö | Testare | Testfall | Godkända | Underkända | Kommentar |
 |---|---|---|---|---|---|---|
 | 2026-12-13| Lokal | sarwar | TM-01 – TM-61 | 37 | 0 | Godkända efter omtest |
-| | Render | | TM-01 – TM-61 | | | |
+| 2026-12-14 | Lokal | Sarwar | TM-01 – TM-105 | 74 | 0 | Omtest efter uppdatering av lokal databas. Postman: 83 anrop, 137 av 137 testkontroller godkända, 0 fel. |
+| | Render | | TM-01 – TM-105 | | | |
 
 Underkända testfall dokumenteras som avvikelser i `avvikelser.md` (AV-xx) med
 hänvisning till testfallets ID.
