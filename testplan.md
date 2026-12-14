@@ -25,7 +25,7 @@ miljö och när testningen räknas som klar.
   - lägga bud och visa budhistorik;
   - avslut och vinnare;
   - nya funktioner enligt `regler.md`: startpris, beskrivning, kategori, status,
-    sortering och filtrering, mina auktioner, mina bud, admin. 🔜
+    sortering och filtrering, mina auktioner, mina bud, admin. ✅
 - **Utanför omfattningen:** betalning, frakt, reservationspris, lösenordsåterställning,
   prestanda- och lasttester.
 
@@ -47,8 +47,8 @@ miljö och när testningen räknas som klar.
 
 | Nivå | Vad testas | Verktyg | Plats | Status |
 |---|---|---|---|---|
-| Enhetstester | Affärsregler isolerat (`BidRules`, `AuctionRules`) | xUnit | `auctionApi.UnitTests/` | ✅ 27 st |
-| Testdubblar / mockning | Endpoints och logik utan riktig databas | xUnit, NSubstitute | `auctionApi.UnitTests/` | 🔜 |
+| Enhetstester | Affärsregler isolerat (`BidRules`, `AuctionRules`, `AuctionQueryRules`) | xUnit | `auctionApi.UnitTests/` | ✅ 49 st |
+| Testdubblar / mockning | Endpoints och logik utan riktig databas | xUnit, NSubstitute | `auctionApi.UnitTests/` | ✅ 6 st |
 | API-tester | HTTP-svar och statuskoder (400, 401, 403) utan databas | xUnit, WebApplicationFactory | `auctionApi.ApiTests/` | ✅ 1 st, 🔜 fler |
 | Integrationstester | API + riktig MySQL-testdatabas | xUnit, WebApplicationFactory, MySQL | `auctionApi.IntegrationTests/` | 🔜 |
 | Systemtester (end-to-end) | Hela flöden via HTTP mot körande API | Postman, Newman | `.github/tests/SimpleAuctions.postman_collection.json` | ✅ |
@@ -89,6 +89,14 @@ lokalt och i GitHub Secrets i CI.
 | R-26 Bud före sluttid | `AuctionEndTimeTests` |
 | R-41, R-43 Vinnare och inga bud | `AuctionEndTimeTests` |
 | Tom body ger 400 (AV-06) | `BidEndpointTests` |
+| R-14, R-16 Startpris och starttid | `NewFeatureRulesTests` (ValidateNew_…) |
+| R-23 Första bud ≥ startpris | `NewFeatureRulesTests` (Validate_FirstBid_ComparedToStartPrice) |
+| R-27 Bud före start eller på avbruten auktion | `NewFeatureRulesTests` (ValidateAuctionOpen_…) |
+| R-46, R-61 Avbruten och avslutad auktion | `NewFeatureRulesTests` (GetWinnerId_CancelledAuction…, ValidateCancel_AlreadyEnded…) |
+| R-50 Status | `NewFeatureRulesTests` (GetStatus_…) |
+| R-52, R-53 Filtrering, sökning och sortering | `NewFeatureRulesTests` (Apply_…, Validate_UnknownQueryValues…) |
+| R-04 och statuskoder 401/404/400/201 för bud | `BidEndpointsMockTests` (mockning) |
+| R-06, R-07, R-56, R-57, R-60 Admin, mina auktioner och mina bud | Postman-samlingen |
 | R-01 till R-05 Inloggning och behörighet | Postman-samlingen |
 
 Tabellen uppdateras när nya funktioner och tester läggs till.
