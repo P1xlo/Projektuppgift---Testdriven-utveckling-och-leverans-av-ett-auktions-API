@@ -109,10 +109,12 @@ jobs:
         env:
           DB_PASSWORD: ${{ secrets.TEST_DB_PASSWORD }}
         run: |
-          docker exec -i -e MYSQL_PWD="$DB_PASSWORD" ${{ job.services.mysql.id }} \
-            mysql -u root simple_auctions \
-            < Database/script.sql
-            
+          # Nya schemat, sedan kategorier och en admin som Postman-testerna behöver
+          for file in Database/auctions-new.sql Database/test-seed.sql; do
+            docker exec -i -e MYSQL_PWD="$DB_PASSWORD" ${{ job.services.mysql.id }} \
+              mysql -u root simple_auctions < "$file"
+          done
+
       - name: Restore API
         run: dotnet restore auctionApi/
 
