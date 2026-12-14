@@ -2,7 +2,7 @@
 # Auktionsregler – Engelsk auktion
 
 **Auktionstyp:** Engelsk auktion (stigande, öppna bud)
-**Produkttyp:** Begagnad varor
+**Produkttyp:** Begagnad varor 
 **Kategorier:** Elektronik, Möbler, Kläder, Övrigt
 
 
@@ -13,7 +13,7 @@ Status: ✅ Implementerad och testad · 🔜 Planerad
 
 ---
 
-## 1. Användare och behörighet
+## 1. Användare och behörighet 
 
 | ID | Regel | Status |
 |---|---|---|
