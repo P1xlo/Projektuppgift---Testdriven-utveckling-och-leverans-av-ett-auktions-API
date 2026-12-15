@@ -3,5 +3,6 @@
     <Project Path="auctionApi/SimpleAuctions.csproj" />
   </Folder>
   <Project Path="auctionApi.ApiTests/auctionApi.ApiTests.csproj" />
+  <Project Path="auctionApi.IntegrationTests/auctionApi.IntegrationTests.csproj" />
   <Project Path="auctionApi.UnitTests/auctionApi.UnitTests.csproj" />
 </Solution>
