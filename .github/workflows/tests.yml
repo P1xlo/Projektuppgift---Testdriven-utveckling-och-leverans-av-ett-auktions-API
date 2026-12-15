@@ -62,6 +62,61 @@ jobs:
           name: api-test-results
           path: TestResults/
 
+  integration-tests:
+    name: Run Integration Tests
+    needs: unit-tests            # körs bara om enhetstesterna gick igenom
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    # Egen testdatabas som bara finns medan jobbet körs
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ${{ secrets.TEST_DB_PASSWORD }}
+          MYSQL_ROOT_HOST: "%"
+          MYSQL_DATABASE: simple_auctions
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    env:
+      ConnectionStrings__AuctionTestDatabase: Server=127.0.0.1;Port=3306;Database=simple_auctions;User ID=root;Password=${{ secrets.TEST_DB_PASSWORD }};
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Initialize database
+        env:
+          DB_PASSWORD: ${{ secrets.TEST_DB_PASSWORD }}
+        run: |
+          # Skapar tabellerna, testerna lägger själva in sin testdata
+          docker exec -i -e MYSQL_PWD="$DB_PASSWORD" ${{ job.services.mysql.id }} \
+            mysql -u root simple_auctions < Database/auctions-new.sql
+
+      - name: Run integration tests
+        run: >
+          dotnet test auctionApi.IntegrationTests/ --configuration Release
+          --logger "trx;LogFileName=integration-tests.trx"
+          --results-directory TestResults
+
+      - name: Upload test results
+        if: always()             # ladda upp även när testerna misslyckas
+        uses: actions/upload-artifact@v4
+        with:
+          name: integration-test-results
+          path: TestResults/
+
   postman-tests:
     name: Run Postman Tests
     needs: api-tests
