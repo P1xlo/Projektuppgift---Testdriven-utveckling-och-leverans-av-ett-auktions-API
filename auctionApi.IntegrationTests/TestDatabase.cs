@@ -32,6 +32,12 @@ public static class TestDatabase
     // Tömmer tabellerna och lägger in samma testdata varje gång
     public static void Reset()
     {
+        // Säkerhetskontroll: töm bara en lokal testdatabas, aldrig en riktig databas
+        var server = new MySqlConnectionStringBuilder(ConnectionString).Server;
+        if (server != "127.0.0.1" && server != "localhost")
+            throw new InvalidOperationException(
+                "Testerna får bara köras mot en lokal testdatabas, inte mot " + server);
+
         using var connection = new MySqlConnection(ConnectionString);
         connection.Open();
 
