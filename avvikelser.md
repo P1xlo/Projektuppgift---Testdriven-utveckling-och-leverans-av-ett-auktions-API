@@ -164,6 +164,41 @@
 - AI-användning: AI användes som stöd för att hitta felet, skriva tester och kod. Jag har granskat koden och kört testerna.
 - Status: Åtgärdad.
 
+## AV-09 - Säkerhetsfynd: obegränsade inloggningsförsök
+- Typ: Säkerhetsbrist (lösenordsgissning, "brute force").
+- Hittad: Vid kodgranskning av `AuthEndpoints.cs`, sedan återskapad mot API:et.
+- Testat av: Isac, 2026-12-17.
+- Regel: R-01 till R-05 (inloggning och behörighet).
+- Beskrivning: `POST /api/auth/login` har ingen gräns för hur många gånger man får försöka. Ett felaktigt lösenord ger alltid 401, och kontot spärras aldrig. Dessutom godkänner `POST /api/users` lösenord från 1 tecken, så korta lösenord kan gissas snabbt.
+- Testdata:
+  1. `POST /api/users` med `{ "email": "offer@test.se", "password": "1" }`.
+  2. 100 anrop i rad till `POST /api/auth/login` med samma e-post och fel lösenord (`fel1` … `fel100`).
+  3. Ett anrop med rätt lösenord (`1`).
+- Förväntat resultat: Efter några misslyckade försök ska fler försök stoppas tillfälligt (429 Too Many Requests), och registreringen ska kräva ett längre lösenord.
+- Faktiskt resultat (2026-12-17, lokalt mot en tillfällig testdatabas):
+  - Registreringen med lösenordet `1` gav 201 Created.
+  - Alla 100 felaktiga inloggningar gav 401 Unauthorized. Det tog 11 sekunder, ungefär 9 försök per sekund, utan att något stoppades.
+  - Inloggningen med rätt lösenord direkt efteråt gav 200 OK. Kontot var inte spärrat.
+- Risk: En angripare kan prova vanliga lösenord mot en känd e-postadress tills ett fungerar. Svaga lösenord gör det ännu lättare.
+- Åtgärd:
+  1. `Program.cs`: ASP.NET Cores inbyggda `RateLimiter` med policyn `login`. Högst 5 försök per minut och IP-adress (fast fönster), därefter 429 med meddelandet "Too many login attempts. Try again in a minute.". Gränsen läses från `RateLimiting:LoginPermitLimit`.
+  2. `AuthEndpoints.cs`: `.RequireRateLimiting("login")` på `POST /api/auth/login`. Bara inloggningen begränsas.
+  3. `Program.cs`: `UseForwardedHeaders`, eftersom API:et på Render ligger bakom en proxy. Utan den skulle alla användare dela på proxyns IP och därmed på samma gräns. Bara den sista adressen i `X-Forwarded-For` används, den som Render lägger till.
+  4. `UserEndpoints.cs`: lösenordet måste vara 8–128 tecken (R-01).
+  5. `appsettings.Development.json`: gränsen är 100 i Development (lokalt och i CI), eftersom Postman-samlingen loggar in flera gånger inom en minut. På Render (Production) gäller 5.
+- Tester (`auctionApi.IntegrationTests/LoginRateLimitTests.cs`, gränsen satt till 5 som i produktion):
+  - `Login_SixWrongPasswords_SixthShouldReturnTooManyRequests`: 401 på de fem första, 429 på det sjätte.
+  - `Login_CorrectPasswordAfterLimit_ShouldReturnTooManyRequests`: även rätt lösenord stoppas när gränsen är nådd.
+  - `Register_ShortPassword_ShouldReturnBadRequest` (`1` och `1234567`): 400.
+  - `Register_EightCharacterPassword_ShouldReturnCreated`: exakt 8 tecken ger 201 (gränsvärde).
+- GREEN: Alla tester godkändes (55 enhetstester, 1 API-test, 26 integrationstester).
+- Feländring: Tog tillfälligt bort `.RequireRateLimiting("login")` och kontrollen `Length < 8`. 4 av 5 nya tester misslyckades (de två 429-testerna och båda fallen med kort lösenord). Testet med 8 tecken godkändes fortfarande, som väntat.
+- Återställning: Lade tillbaka koden. Alla tester godkändes igen.
+- Postman: Ny mapp "10. Säkerhet (AV-09)" sist i samlingen: 7 tecken ger 400, 8 tecken ger 201, upprepade felaktiga inloggningar tills API:et svarar 429, och rätt lösenord ger 429 utan sessionscookie. Mappen ligger sist eftersom inloggning från samma IP är spärrad i en minut efteråt.
+- Omtest mot API:et lokalt (Development, gräns 100): 7 tecken gav 400, 8 tecken gav 201, försök 101 gav 429, och rätt lösenord direkt efteråt gav 429.
+- AI-användning: AI användes som stöd för att hitta bristen, köra försöket, skriva åtgärden och testerna. Resultatet har granskats av gruppen.
+- Status: Åtgärdad.
+
 ## Felsökningsövning - CI-pipeline
 - Typ: Avsiktlig fel i programkoden.
 - Beskrivning: Ändrade villkoret från amount <= 0 till < 0 i BidRules.cs för att kontrollera att CI-pipelinen upptäcker fel.

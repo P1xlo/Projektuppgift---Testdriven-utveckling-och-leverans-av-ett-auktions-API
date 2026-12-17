@@ -1261,6 +1261,84 @@
           "request": { "method": "POST", "url": "{{Base_URL}}/api/auctions/{{auctionId}}/cancel" }
         }
       ]
+    },
+    {
+      "name": "10. Säkerhet (AV-09)",
+      "description": "Lösenordslängd och begränsning av inloggningsförsök. Ligger sist eftersom inloggning från samma IP är spärrad i upp till en minut efteråt.",
+      "item": [
+        {
+          "name": "Lösenord med 7 tecken ger 400",
+          "event": [
+            { "listen": "test", "script": { "type": "text/javascript", "exec": [
+              "pm.test('Status 400', () => pm.response.to.have.status(400));",
+              "pm.test('Meddelandet nämner 8–128 tecken', () => pm.expect(pm.response.json().message).to.include('8–128'));"
+            ] } }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"kort_{{stamp}}@test.se\",\n  \"password\": \"1234567\"\n}" },
+            "url": "{{Base_URL}}/api/users"
+          }
+        },
+        {
+          "name": "Lösenord med 8 tecken godkänns",
+          "event": [
+            { "listen": "test", "script": { "type": "text/javascript", "exec": [
+              "pm.test('Status 201', () => pm.response.to.have.status(201));",
+              "// Räknaren för nästa test börjar om på noll",
+              "pm.collectionVariables.set('loginAttempts', 0);"
+            ] } }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"atta_{{stamp}}@test.se\",\n  \"password\": \"12345678\"\n}" },
+            "url": "{{Base_URL}}/api/users"
+          }
+        },
+        {
+          "name": "Upprepade felaktiga inloggningar ger till slut 429",
+          "event": [
+            { "listen": "prerequest", "script": { "type": "text/javascript", "exec": [
+              "const attempts = Number(pm.collectionVariables.get('loginAttempts') || 0) + 1;",
+              "pm.collectionVariables.set('loginAttempts', attempts);"
+            ] } },
+            { "listen": "test", "script": { "type": "text/javascript", "exec": [
+              "// Samma anrop körs om tills API:et svarar 429 (gränsen är 5 i produktion och 100 i Development)",
+              "const attempts = Number(pm.collectionVariables.get('loginAttempts'));",
+              "if (pm.response.code === 401 && attempts < 150) {",
+              "  postman.setNextRequest(pm.info.requestName);",
+              "  return;",
+              "}",
+              "pm.test('Status 429 efter upprepade försök', () => pm.response.to.have.status(429));",
+              "pm.test('Stoppades efter högst 101 försök', () => pm.expect(attempts).to.be.at.most(101));",
+              "pm.test('Felmeddelande', () => pm.expect(pm.response.json().message).to.include('Too many login attempts'));"
+            ] } }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{sellerEmail}}\",\n  \"password\": \"fel-losenord\"\n}" },
+            "url": "{{Base_URL}}/api/auth/login"
+          }
+        },
+        {
+          "name": "Rätt lösenord stoppas också när gränsen är nådd",
+          "event": [
+            { "listen": "test", "script": { "type": "text/javascript", "exec": [
+              "pm.test('Status 429', () => pm.response.to.have.status(429));",
+              "pm.test('Ingen sessionscookie', () => pm.expect(pm.response.headers.has('Set-Cookie')).to.be.false);"
+            ] } }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{sellerEmail}}\",\n  \"password\": \"{{password}}\"\n}" },
+            "url": "{{Base_URL}}/api/auth/login"
+          }
+        }
+      ]
     }
   ]
 }

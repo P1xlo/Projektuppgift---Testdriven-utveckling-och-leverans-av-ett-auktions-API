@@ -17,13 +17,14 @@ Status: ✅ Implementerad och testad · 🔜 Planerad
 
 | ID | Regel | Status |
 |---|---|---|
-| R-01 | Alla kan registrera sig med e-post och lösenord (1–128 tecken). E-post är unik. Dubblett ger 409. | ✅ |
+| R-01 | Alla kan registrera sig med e-post och lösenord (8–128 tecken). E-post är unik. Dubblett ger 409. | ✅ |
 | R-02 | Inloggning sker med e-post och lösenord. Fel uppgifter ger 401. | ✅ |
 | R-03 | Utloggning tömmer sessionen. Därefter ger skyddade anrop 401. | ✅ |
 | R-04 | Endast inloggade användare får skapa auktioner och lägga bud. Annars 401. | ✅ |
 | R-05 | En användare får bara se sin egen användarprofil. Annars 403. | ✅ |
 | R-06 | En användare är vanlig användare eller admin (fältet is_admin). Admin sätts i databasen, inte via API:et. | ✅ |
 | R-07 | Endast admin får avbryta en auktion. Andra får 403. | ✅ |
+| R-08 | Högst 5 inloggningsförsök per minut och IP-adress. Därefter 429 tills minuten har gått, även med rätt lösenord (AV-09). | ✅ |
 
 ## 2. Skapa auktion
 
@@ -137,6 +138,7 @@ Status: ✅ Implementerad och testad · 🔜 Planerad
 | 2026-12-14 | Avbruten auktion visas som ended med cancelled: true (R-50) | Färre statusvärden. Avbrytningen syns ändå i svaret. |
 | 2026-12-14 | Sortering på namn och starttid i stället för antal bud, sökning tillagd (R-52, R-53) | Ändrat vid implementationen. Sökning ger mer nytta för användaren. |
 | 2026-12-14 | Budhistorik och mina bud i tidsordning, äldsta först (R-55, R-57) | Visar budförloppet från början till slut. |
+| 2026-12-17 | Lösenord minst 8 tecken och högst 5 inloggningsförsök per minut (R-01, R-08) | Åtgärd för säkerhetsfyndet AV-09. Gör det svårt att gissa lösenord. |
 
 ## 10. Databasfält (tillagda)
 

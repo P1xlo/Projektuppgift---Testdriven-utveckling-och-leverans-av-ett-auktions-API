@@ -49,13 +49,14 @@ miljö och när testningen räknas som klar.
 |---|---|---|---|---|
 | Enhetstester | Affärsregler isolerat (`BidRules`, `AuctionRules`, `AuctionQueryRules`) | xUnit | `auctionApi.UnitTests/` | ✅ 49 st |
 | Testdubblar / mockning | Endpoints och logik utan riktig databas | xUnit, NSubstitute | `auctionApi.UnitTests/` | ✅ 6 st |
-| API-tester | HTTP-svar och statuskoder (400, 401, 403) utan databas | xUnit, WebApplicationFactory | `auctionApi.ApiTests/` | ✅ 1 st, 🔜 fler |
-| Integrationstester | API + riktig MySQL-testdatabas | xUnit, WebApplicationFactory, MySQL | `auctionApi.IntegrationTests/` | ✅  21 st |
+| API-tester | HTTP-svar och statuskoder (400, 401, 403) utan databas | xUnit, WebApplicationFactory | `auctionApi.ApiTests/` | ✅ 1 st (API-tester för inloggning och bud mot databas finns bland integrationstesterna) |
+| Integrationstester | API + riktig MySQL-testdatabas | xUnit, WebApplicationFactory, MySQL | `auctionApi.IntegrationTests/` | ✅ 26 st |
 | Systemtester (end-to-end) | Hela flöden via HTTP mot körande API | Postman, Newman | `.github/tests/SimpleAuctions.postman_collection.json` | ✅ |
 | Manuella tester | Utforskande testning och testfall i testmanus | Postman | `testmanus.md` | ✅ |
 | Smoke test | Att driftsatt API svarar efter deploy | curl / Newman i CI | `.github/workflows/tests.yml` | ✅ |
 | Statisk analys | Kodfel och säkerhetsbrister | CodeQL | GitHub Actions | ✅ |
 | Beroendekontroll | Kända sårbarheter i NuGet-paket | `dotnet list package --vulnerable` | GitHub Actions | ✅ |
+| Säkerhetstest | Försök att gissa lösenord via upprepade inloggningar | curl / Postman | `avvikelser.md` (AV-09), `LoginRateLimitTests`, Postman-mappen "10. Säkerhet" | ✅ brist hittad och åtgärdad |
 
 ## 5. Testmiljöer
 
@@ -98,6 +99,7 @@ lokalt och i GitHub Secrets i CI.
 | R-04 och statuskoder 401/404/400/201 för bud | `BidEndpointsMockTests` (mockning) |
 | R-06, R-07, R-56, R-57, R-60 Admin, mina auktioner och mina bud | Postman-samlingen |
 | R-01 till R-05 Inloggning och behörighet | Postman-samlingen |
+| R-01, R-08 Lösenordslängd och begränsning av inloggningsförsök (AV-09) | `LoginRateLimitTests`, Postman-mappen "10. Säkerhet (AV-09)" |
 
 Tabellen uppdateras när nya funktioner och tester läggs till.
 
@@ -116,6 +118,7 @@ dependency-check → unit-tests → api-tests → postman-tests ┐
   (`if: always()`).
 - En pull request får inte mergas om pipelinen är röd.
 - Deploy till Render körs bara vid push till `main` och bara om alla testjobb är gröna.
+  Efter deploy körs ett smoke test mot `/health` och `/api/categories`. Verifierat grönt 2026-12-17.
 - CodeQL analyserar C#-koden vid varje pull request, push och en gång i veckan.
 
 ## 9. Ingångs- och utgångskriterier
@@ -151,12 +154,12 @@ dependency-check → unit-tests → api-tests → postman-tests ┐
 | Tester som är beroende av lokal konfiguration | Gröna lokalt, röda i CI | Testerna sätter egen konfiguration (åtgärdat för API-testerna) |
 | Gamla ogiltiga bud finns kvar i databasen | Felaktig data vid manuella tester | Återställ testdatabasen före testning |
 | Sessioner lagras i minnet | Utloggning vid omstart | Accepterad risk (avgränsning i `regler.md`) |
-| Ingen begränsning av inloggningsförsök | Lösenord kan gissas | Beskrivs som kvarvarande säkerhetsrisk |
+| Ingen begränsning av inloggningsförsök (AV-09) | Lösenord kunde gissas: 100 felaktiga försök på 11 sekunder stoppades inte, och lösenord på 1 tecken godkändes | Åtgärdat: högst 5 försök per minut och IP (429), lösenord minst 8 tecken ✅ |
 
 ## 12. Roller
 
 | Person | Ansvar |
 |---|---|
 | Sarwar | `regler.md`, testplan, testmanus, dokumentation, AV-01, AV-02, AV-06, integrationstester för bud (`BidApiTests`) |
-| Isac | Nya funktioner med TDD, AV-07, AV-08, CodeQL, beroendekontroll, deploy till Render |
+| Isac | Nya funktioner med TDD, AV-07, AV-08, AV-09, CodeQL, beroendekontroll, deploy till Render |
 | Hamzeh | Integrationstester (`TestDatabase`, `BidRepositoryTests`, `AuthApiTests`), mockning, AV-03, AV-04, AV-05 |

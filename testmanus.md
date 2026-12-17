@@ -19,12 +19,16 @@ ett i taget, eller automatiskt med Newman.
 
 ## 2. Förberedelser
 
-1. Starta MySQL och kör `Database/script.sql` om databasen saknas.
-2. Starta API:et: `dotnet run --project auctionApi`
+1. Starta MySQL och kör `Database/auctions-new.sql` (tabeller) och sedan
+   `Database/test-seed.sql` (kategorier och testadmin). Båda kan köras flera gånger.
+2. Starta API:et: `dotnet run --project auctionApi`. Starta om API:et efter
+   kodändringar, annars körs den gamla versionen.
 3. Importera Postman-samlingen.
 4. Kontrollera samlingens variabler:
    - `Base_URL` = `http://localhost:5000` (lokalt) eller Render-adressen (molnet).
-   - `password` = `Testlosen123!`
+   - `password` = `Testlosen123!` (minst 8 tecken, R-01)
+   - `adminEmail` = `admin@simpleauctions.test` och `adminPassword` = `Adminlosen123!`
+     (finns bara i testdatabasen via `test-seed.sql`)
 5. Kör testfallen **i ordning**. Senare testfall använder användare, auktioner och
    cookies som skapats i tidigare testfall.
 
@@ -184,19 +188,38 @@ Admin finns i test-seed.sql: `admin@simpleauctions.test` / `Adminlosen123!`
 | TM-104 | R-62 | Som köpare: bud på avbruten auktion | 400, "Auction has been cancelled." | | |
 | TM-105 | R-04 | Utloggad: `POST /api/auctions/{id}/cancel` | 401 | | |
 
-## 4. Planerade testfall 🔜
+### 3.14 Smoke test mot Render
 
-| ID | Regel | Testfall | Förväntat resultat |
-|---|---|---|---|
-| TM-111 | – | Smoke test mot Render: `GET /health` och `GET /api/auctions` | 200 på båda |
+Körs mot den driftsatta tjänsten med `Base_URL` = `https://projektuppgift-testdriven-utveckling-och.onrender.com`. En liknande kontroll
+(`GET /health` och `GET /api/categories`) körs automatiskt i deploy-jobbet i
+`.github/workflows/tests.yml` efter varje deploy.
 
-## 5. Testlogg
+| ID | Regel | Steg och testdata | Förväntat resultat | Faktiskt | Resultat |
+|---|---|---|---|---|---|
+| TM-111 | – | `GET /health` och `GET /api/auctions` mot Render | 200 på båda | 200 OK på båda | Godkänd |
+
+### 3.15 Säkerhet: lösenord och inloggningsförsök (AV-09)
+
+Körs sist. Efter TM-114 är inloggning från samma IP spärrad i upp till en minut.
+Gränsen är 100 försök per minut lokalt (Development) och 5 på Render (Production).
+Postman-mappen "10. Säkerhet (AV-09)" kör TM-114 automatiskt om och om igen tills API:et svarar 429.
+
+| ID | Regel | Steg och testdata | Förväntat resultat | Faktiskt | Resultat |
+|---|---|---|---|---|---|
+| TM-112 | R-01 | `POST /api/users` med lösenordet `1234567` (7 tecken) | 400, "A valid email and password (8–128 characters) are required." | | |
+| TM-113 | R-01 | `POST /api/users` med lösenordet `12345678` (8 tecken) | 201 | | |
+| TM-114 | R-08 | `POST /api/auth/login` med säljarens e-post och fel lösenord, upprepat | 401 tills gränsen är nådd, sedan 429, "Too many login attempts. Try again in a minute." | | |
+| TM-115 | R-08 | Direkt efter TM-114: logga in med rätt lösenord | 429 och ingen sessionscookie | | |
+
+## 4. Testlogg
 
 | Datum | Miljö | Testare | Testfall | Godkända | Underkända | Kommentar |
 |---|---|---|---|---|---|---|
 | 2026-12-13| Lokal | sarwar | TM-01 – TM-61 | 37 | 0 | Godkända efter omtest |
 | 2026-12-14 | Lokal | Sarwar | TM-01 – TM-105 | 74 | 0 | Omtest efter uppdatering av lokal databas. Postman: 83 anrop, 137 av 137 testkontroller godkända, 0 fel. |
-| | Render | | TM-01 – TM-105 | | | |
+| 2026-12-17 | Render | Isac | TM-111 | 1 | 0 | Manuellt i Postman mot Render. `GET /health` och `GET /api/auctions` gav 200 på båda. |
+| | Lokal | | TM-112 – TM-115 | | | Postman-mappen "10. Säkerhet (AV-09)". Gräns 100 i Development. |
+| | Render | | TM-114 | | | 6 felaktiga inloggningar i rad, det sjätte ska ge 429 (gräns 5 i Production). Körs efter merge till `main`. |
 
 Underkända testfall dokumenteras som avvikelser i `avvikelser.md` (AV-xx) med
 hänvisning till testfallets ID.
