@@ -1,5 +1,7 @@
 using System.Text.Json;
+using System.Threading.RateLimiting;
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using SimpleAuctions.Endpoints;
 using SimpleAuctions.Models;
@@ -29,7 +31,37 @@ builder.Services.AddSession(options =>
     options.IdleTimeout = TimeSpan.FromMinutes(30);
 });
 builder.Services.AddProblemDetails();
+// AV-09: Render ligger bakom en proxy. Klientens riktiga IP kommer i X-Forwarded-For.
+// ForwardLimit är 1 som standard, så bara den sista adressen (som proxyn lade till) används.
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+});
+// AV-09: högst ett visst antal inloggningsförsök per minut och IP-adress, därefter 429
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = async (context, token) =>
+        await context.HttpContext.Response.WriteAsJsonAsync(
+            new { message = "Too many login attempts. Try again in a minute." }, token);
+    options.AddPolicy("login", context =>
+    {
+        int permitLimit = context.RequestServices.GetRequiredService<IConfiguration>()
+            .GetValue("RateLimiting:LoginPermitLimit", 5);
+        return RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = permitLimit,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            });
+    });
+});
 var app = builder.Build();
+app.UseForwardedHeaders();
 // Behåller rätt statuskod vid felaktiga HTTP-förfrågningar
 app.UseExceptionHandler(new ExceptionHandlerOptions
 {
@@ -41,6 +73,7 @@ app.UseExceptionHandler(new ExceptionHandlerOptions
     SuppressDiagnosticsCallback = context => context.Exception is BadHttpRequestException
 });
 app.UseSession();
+app.UseRateLimiter();
 app.MapGet("/", () => Results.Ok(new { message = "Simple Auctions API" }));
 app.MapGet("/health", () => Results.Ok()).AllowAnonymous();
 app.MapUserEndpoints();

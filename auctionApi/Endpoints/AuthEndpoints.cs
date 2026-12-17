@@ -23,7 +23,7 @@ public static class AuthEndpoints
             context.Session.Clear();
             context.Session.SetInt32("UserId", user.Id);
             return Results.Ok(new { user = new UserResponseDto(user.Id, user.Email) });
-        });
+        }).RequireRateLimiting("login");
         group.MapGet("", async (HttpContext context, UserRepository repository) =>
         {
             int? id = context.Session.GetInt32("UserId");
