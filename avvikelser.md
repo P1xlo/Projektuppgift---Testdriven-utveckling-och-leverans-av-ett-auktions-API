@@ -15,14 +15,14 @@
 
 - Åtgärd: kontroll av högsta bud har implementerats.
 - Omtest: Bud på 500 kr när högsta bud är 4000 kr.
-- Resultat efter åtgärd: 400 Bad Requset.
+- Resultat efter åtgärd: 400 Bad Request.
 - Status: Åtgärdad.
 
-## AV-02 - Lika  stora bud accepteras
-- Beskrivning: Systemet acceterar ett bud som är lika stort som det högsta budet.
+## AV-02 - Lika stora bud accepteras
+- Beskrivning: Systemet accepterar ett bud som är lika stort som det högsta budet.
 - Auktions-ID: 1
 - Befintligt högsta bud: 1500 kr.
-- Testbud:   1500 kr.
+- Testbud: 1500 kr.
 - Förväntat resultat: Budet ska nekas.
 - Faktiskt resultat: 201 Created.
 
@@ -51,7 +51,7 @@
 ## AV-04 - Nollbud accepteras
 - Beskrivning: Systemet accepterar ett bud med noll beloppet.
 - Auktions-ID: 1   
-- Testbud:   0 kr.
+- Testbud: 0 kr.
 - Förväntat resultat: Budet ska nekas.
 - Faktiskt resultat: 201 Created.
 
@@ -69,7 +69,7 @@
 - Auktions-ID: 1
 - Säljar-ID: 1
 - Budgivar-ID: 1  
-- Testbud:   3000 kr.
+- Testbud: 3000 kr.
 - Förväntat resultat: Budet ska nekas.
 - Faktiskt resultat: 201 Created.
 
@@ -104,7 +104,7 @@
   - POST /api/auctions: 400 Bad Request.
   - POST /api/users: 400 Bad Request.
   - POST /api/auth/login: 400 Bad Request.
-  - Testproblem: PATCH används iställett för post, vilket gav 405 Method Not Allowed.
+  - Testproblem: PATCH används istället för POST, vilket gav 405 Method Not Allowed.
   - Lösning: Ändrade till POST i API-testet.
   - AI-användning som stöd vid felsökning, skapande av integrationstest samt jag har själv granskat koden. 
 - Status: Åtgärdad.
@@ -115,7 +115,7 @@
 - Auktions-ID: 2
 - Sluttid: 16:02:10 UTC. 
 - Budets tid: 16:04:54 UTC.
-- Testbud:   500 kr.
+- Testbud: 500 kr.
 - Förväntat resultat: Budet ska nekas.
 - Faktiskt resultat: 201 Created.
 
