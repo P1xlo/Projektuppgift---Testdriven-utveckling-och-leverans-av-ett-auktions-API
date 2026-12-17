@@ -209,10 +209,10 @@ Vänta minst en minut innan samlingen körs igen. Samlingen körs inte i CI.
 
 | ID | Regel | Steg och testdata | Förväntat resultat | Faktiskt | Resultat |
 |---|---|---|---|---|---|
-| TM-112 | R-01 | `POST /api/users` med lösenordet `1234567` (7 tecken) | 400, "A valid email and password (8–128 characters) are required." | | |
-| TM-113 | R-01 | `POST /api/users` med lösenordet `12345678` (8 tecken) | 201 | | |
-| TM-114 | R-08 | `POST /api/auth/login` med en registrerad e-post och fel lösenord, upprepat. Lokalt: säljarens e-post, tills 429 (högst 101 försök). Render: testanvändaren `tm114_<tid>@test.se`, 6 försök | Lokalt: 401 tills gränsen (100) är nådd, sedan 429. Render: försök 1–5 ger 401, försök 6 ger 429. Meddelandet "Too many login attempts. Try again in a minute." | | |
-| TM-115 | R-08 | Direkt efter TM-114: logga in med rätt lösenord | 429 och ingen sessionscookie | | |
+| TM-112 | R-01 | `POST /api/users` med lösenordet `1234567` (7 tecken) | 400, "A valid email and password (8–128 characters) are required." | 400, meddelandet nämner 8-128 tecken | Godkänd |
+| TM-113 | R-01 | `POST /api/users` med lösenordet `12345678` (8 tecken) | 201 | 201 Created | Godkänd |
+| TM-114 | R-08 | `POST /api/auth/login` med en registrerad e-post och fel lösenord, upprepat. Lokalt: säljarens e-post, tills 429 (högst 101 försök). Render: testanvändaren `tm114_<tid>@test.se`, 6 försök | Lokalt: 401 tills gränsen (100) är nådd, sedan 429. Render: försök 1–5 ger 401, försök 6 ger 429. Meddelandet "Too many login attempts. Try again in a minute." | 401 tills gränsen nåddes, därefter 429 med felmeddelande | Godkänd |
+| TM-115 | R-08 | Direkt efter TM-114: logga in med rätt lösenord | 429 och ingen sessionscookie | 429, ingen sessionscookie | Godkänd |
 
 ## 4. Testlogg
 
@@ -221,8 +221,8 @@ Vänta minst en minut innan samlingen körs igen. Samlingen körs inte i CI.
 | 2026-12-13| Lokal | sarwar | TM-01 – TM-61 | 37 | 0 | Godkända efter omtest |
 | 2026-12-14 | Lokal | Sarwar | TM-01 – TM-105 | 74 | 0 | Omtest efter uppdatering av lokal databas. Postman: 83 anrop, 137 av 137 testkontroller godkända, 0 fel. |
 | 2026-12-17 | Render | Isac | TM-111 | 1 | 0 | Manuellt i Postman mot Render. `GET /health` och `GET /api/auctions` gav 200 på båda. |
-| | Lokal | | TM-112 – TM-115 | | | Postman-mappen "10. Säkerhet (AV-09)". Gräns 100 i Development. |
-| | Render | | TM-114 – TM-115 | | | `TM-114-Render.postman_collection.json`: 5 felaktiga inloggningar ger 401, den sjätte 429, rätt lösenord därefter 429 utan cookie (gräns 5 i Production). Kräver att deployen av PR #22 är klar. |
+| 2026-12-17 | Lokal | Sarwar & Isac | TM-112 – TM-115 | | | Postman-mappen "10. Säkerhet (AV-09)". Gräns 100 i Development: försök101 gav 429 |
+| 2026-12-17 | Render | Isac | TM-114 – TM-115 | | | `TM-114-Render.postman_collection.json`: 5 felaktiga inloggningar ger 401, den sjätte 429, rätt lösenord därefter 429 utan cookie (gräns 5 i Production) |
 
 Underkända testfall dokumenteras som avvikelser i `avvikelser.md` (AV-xx) med
 hänvisning till testfallets ID.
