@@ -1,62 +1,84 @@
 # Simple Auctions
 
-En liten startpunkt för kursprojektet i **Test, integration, leverans**. C#/.NET 10 Minimal API, MySQL och explicita SQL-frågor med MySqlConnector. Strukturen följer [MovieAPI](https://github.com/no92one/MovieAPI) och kursguiderna om REST och sessionsinloggning.
+Ett auktions-API (engelsk auktion) som vi byggt i kursen **Test, integration, leverans**. C#/.NET 10 Minimal API med MySQL och MySqlConnector.
 
-## Kom igång
+**Grupp:** Sarwar, Isac, Hamzeh
 
-Du behöver .NET 10 SDK och MySQL 8.0.16 eller senare (exempelvis MySQL 8.4).
+**Driftsatt API:** LÄGG IN RENDER-ADRESSEN HÄR
 
-1. Klona repositoryt och gå till projektmappen.
-2. Kör `Database/script.sql` i din SQL-klient. Skriptet skapar databas och tabeller utan att radera befintlig data.
-3. Skapa ett separat databaskonto. Kör med ett administratörskonto och välj ett eget lösenord:
+## Starta tjänsten lokalt
 
-```sql
-CREATE USER 'auctionuser'@'%' IDENTIFIED BY 'byt-till-eget-losenord';
-GRANT SELECT, INSERT, UPDATE, DELETE ON simple_auctions.* TO 'auctionuser'@'%';
-```
+Du behöver .NET 10 SDK och MySQL 8.4 (eller Docker).
 
-Anpassa host om MySQL körs i exempelvis Docker.
-
-4. Konfigurera lokal anslutning från projektmappen:
+1. Klona repot och gå till projektmappen.
+2. Skapa databasen genom att köra `Database/auctions-new.sql` i din SQL-klient.
+3. Lägg in anslutningen som user secret (inget lösenord i repot):
 
 ```bash
-dotnet user-secrets set "ConnectionStrings:AuctionDatabase" "Server=localhost;Port=3306;Database=simple_auctions;User ID=auctionuser;Password=byt-till-eget-losenord;"
+cd auctionApi
+dotnet user-secrets set "ConnectionStrings:AuctionDatabase" "Server=localhost;Port=3306;Database=simple_auctions;User ID=DIN_ANVÄNDARE;Password=DITT_LÖSENORD;"
 dotnet run
 ```
 
-API:et kör på `http://localhost:5000` med den medföljande utvecklingsprofilen. Konfiguration kan också ges med miljövariabeln `ConnectionStrings__AuctionDatabase`. Inga riktiga anslutningsuppgifter ska checkas in.
+API:et startar på `http://localhost:5000`. Det går också att använda miljövariabeln `ConnectionStrings__AuctionDatabase`.
 
-## Struktur
+## Förbered testdatabasen
 
-| Del | Ansvar |
-| --- | --- |
-| `Program.cs` | Konfiguration, DI, session och registrering av endpoints |
-| `Models/` | User, Auction och Bid som records |
-| `DTOs/` | Data in till API:et och användarsvar utan lösenordshash |
-| `Endpoints/` | HTTP, session, grundvalidering och svar |
-| `Repositories/` | Parameteriserad SQL och mappning från MySQL |
-| `Rules/BidRules.cs` | Budregler som kan testas utan databas |
-| `Database/script.sql` | Databas och tre tabeller |
+Integrationstesterna tömmer tabellerna före varje test. Använd därför **en egen testdatabas**, aldrig den riktiga eller lärarens gemensamma. Testerna stoppar själva om databasen inte ligger på `localhost`/`127.0.0.1`.
 
-En budläggning går från endpoint till BidRepository, som kontrollerar att auktionen finns, anropar `BidRules.Validate(amount)` och sparar budet. Budreglerna är avsiktligt ofullständiga: studenterna ska undersöka och vidareutveckla dem.
+Enklast är en MySQL i Docker:
 
-## Databas och regler
+```bash
+docker run -d --name auction-testdb -e MYSQL_ROOT_PASSWORD=DITT_LÖSENORD -e MYSQL_DATABASE=simple_auctions -p 3307:3306 mysql:8.4
+```
 
-| Tabell | Kolumner |
-| --- | --- |
-| users | id, email (unik), password_hash |
-| auctions | id, name, end_time, seller_id |
-| bids | id, amount, time, buyer_id, auction_id |
+Ladda in tabellerna (och testdatan för Postman):
 
-- Auktioner startar direkt och måste ha namn och en framtida sluttid.
-- Budregel att beloppet får ha högst två decimaler.
-- Inloggning krävs för att skapa auktioner och bud.
-- Alla tider lagras i UTC. Skicka `endTime` som ISO 8601 med `Z` eller explicit offset.
-- Säljare och köpare tas från sessionen. Budets tid sätts av servern.
-- Auktionens status härleds från tiden.
-- Det finns inga startpriser, reservationspriser, dolda bud, adminroller, ändrings-/raderingsfunktioner eller alternativa auktionstyper.
+```bash
+docker exec -i auction-testdb mysql -u root -pDITT_LÖSENORD simple_auctions < Database/auctions-new.sql
+docker exec -i auction-testdb mysql -u root -pDITT_LÖSENORD simple_auctions < Database/test-seed.sql
+```
 
-`GET /api/auctions/{id}` visar även `ended`, `currentPrice`, `winnerId` och `bids`. Pris är `null` före första budet och vinnare är `null` före avslut eller om bud saknas. Dessa värden lagras inte separat.
+Sätt sedan anslutningen som testerna använder:
+
+```bash
+# Git Bash
+export ConnectionStrings__AuctionTestDatabase="Server=127.0.0.1;Port=3307;Database=simple_auctions;User ID=root;Password=DITT_LÖSENORD;"
+```
+
+```powershell
+# PowerShell
+$env:ConnectionStrings__AuctionTestDatabase = "Server=127.0.0.1;Port=3307;Database=simple_auctions;User ID=root;Password=DITT_LÖSENORD;"
+```
+
+## Köra testerna
+
+| Tester | Kommando | Behöver databas |
+| --- | --- | --- |
+| Enhetstester (regler + mockning) | `dotnet test auctionApi.UnitTests` | Nej |
+| API-tester | `dotnet test auctionApi.ApiTests` | Nej |
+| Integrationstester (databas + auth) | `dotnet test auctionApi.IntegrationTests` | Ja, testdatabasen |
+| Postman | Kör `.github/tests/SimpleAuctions.postman_collection.json` i Postman eller med Newman | Ja, API:et måste vara igång |
+
+Alla tester på en gång: `dotnet test auctionApi.slnx` (kräver testdatabasen).
+
+Postman med Newman:
+
+```bash
+newman run .github/tests/SimpleAuctions.postman_collection.json --env-var "Base_URL=http://localhost:5000"
+```
+
+## Pipeline (GitHub Actions)
+
+Pipelinen körs vid pull request och push till `main` (`.github/workflows/tests.yml`):
+
+1. **Sårbara paket** – stoppar om något NuGet-paket har en känd sårbarhet.
+2. **Enhetstester**
+3. **API-tester** och **integrationstester** (med en egen MySQL som bara finns under körningen).
+4. **Postman-tester** med Newman mot API:et.
+5. **Deploy till Render** – bara vid push till `main` och bara om alla tester gick igenom. Efter deploy körs ett röktest mot `/health` och `/api/categories`.
+
+Dessutom kör **CodeQL** (`.github/workflows/codeql.yml`) statisk kodanalys. Lösenord och nycklar ligger som GitHub Secrets.
 
 ## Endpoints
 
@@ -64,29 +86,39 @@ En budläggning går från endpoint till BidRepository, som kontrollerar att auk
 | --- | --- | --- |
 | POST | /api/users | Registrera användare |
 | GET | /api/users/{id} | Visa egen användare (inloggning krävs) |
+| GET | /api/users/me/auctions | Mina auktioner |
+| GET | /api/users/me/bids | Mina bud |
 | POST | /api/auth/login | Logga in |
 | GET | /api/auth/login | Kontrollera inloggning |
 | DELETE | /api/auth/login | Logga ut |
 | GET | /api/auctions | Lista auktioner |
 | GET | /api/auctions/{id} | Visa auktion, bud och resultat |
 | POST | /api/auctions | Skapa auktion |
-| GET | /api/auctions/{id}/bids | Visa öppna bud |
+| POST | /api/auctions/{id}/cancel | Avbryt auktion |
+| GET | /api/auctions/{id}/bids | Visa bud |
 | POST | /api/auctions/{id}/bids | Lägg bud |
+| GET | /api/categories | Lista kategorier |
+| GET | /health | Hälsokontroll |
 
-Exempel på request bodies:
+## Dokumentation
 
-```json
-{ "email": "seller@example.test", "password": "DemoPassword123!" }
-```
+| Fil | Innehåll |
+| --- | --- |
+| [regler.md](regler.md) | Krav och auktionsregler |
+| [testplan.md](testplan.md) | Testplan och arbetsfördelning |
+| [testmanus.md](testmanus.md) | Manuella testmanus och resultat |
+| [avvikelser.md](avvikelser.md) | Hittade avvikelser och åtgärder |
 
-Samma format används för registrering och inloggning.
+## Arbetsfördelning
 
-```json
-{ "name": "En gammal synt", "endTime": "2030-01-01T12:00:00Z" }
-```
+| Person | Ansvar |
+| --- | --- |
+| Sarwar | Regler, testplan, testmanus, dokumentation, AV-01, AV-02, AV-06 |
+| Isac | Nya funktioner med TDD, deploy till Render, CodeQL, AV-07, AV-08 |
+| Hamzeh | Integrationstester, mockning, API-tester för auth, CI/CD, AV-03, AV-04, AV-05 |
 
-## Avgränsning
+## Kända begränsningar
 
-Sessionsinloggningen följer kursens pedagogiska exempel med `HttpContext.Session`. Lösenord hashats med ASP.NET Cores `PasswordHasher`, och hash returneras aldrig till klienten. Sessioner finns i processens minne, försvinner vid omstart och delas inte mellan instanser. Produktionsläge kräver HTTPS för cookien. Produktionsautentisering, sessionsrotation, CSRF-skydd och inloggningsbegränsning behöver behandlas före verklig användning. 
-
-Vidareutveckla startpunkten med testning, dokumentation och små funktionella steg enligt projektuppgiften.
+- Sessioner sparas i minnet. De försvinner när tjänsten startas om och delas inte mellan flera instanser.
+- Inget skydd mot många inloggningsförsök och inget CSRF-skydd.
+- Det finns inget API för att bli admin, admin läggs in direkt i databasen.
