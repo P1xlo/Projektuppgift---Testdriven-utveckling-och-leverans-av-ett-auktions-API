@@ -221,8 +221,8 @@ Vänta minst en minut innan samlingen körs igen. Samlingen körs inte i CI.
 | 2026-12-13| Lokal | sarwar | TM-01 – TM-61 | 37 | 0 | Godkända efter omtest |
 | 2026-12-14 | Lokal | Sarwar | TM-01 – TM-105 | 74 | 0 | Omtest efter uppdatering av lokal databas. Postman: 83 anrop, 137 av 137 testkontroller godkända, 0 fel. |
 | 2026-12-17 | Render | Isac | TM-111 | 1 | 0 | Manuellt i Postman mot Render. `GET /health` och `GET /api/auctions` gav 200 på båda. |
-| 2026-12-17 | Lokal | Sarwar & Isac | TM-112 – TM-115 | | | Postman-mappen "10. Säkerhet (AV-09)". Gräns 100 i Development: försök101 gav 429 |
-| 2026-12-17 | Render | Isac | TM-114 – TM-115 | | | `TM-114-Render.postman_collection.json`: 5 felaktiga inloggningar ger 401, den sjätte 429, rätt lösenord därefter 429 utan cookie (gräns 5 i Production) |
+| 2026-12-17 | Lokal | Sarwar & Isac | TM-112 – TM-115 | 4 | 0 | Postman-mappen "10. Säkerhet (AV-09)". Gräns 100 i Development: försök 101 gav 429. |
+| 2026-12-17 | Render | Isac | TM-114 – TM-115 | 2 | 0 | `TM-114-Render.postman_collection.json`: 5 felaktiga inloggningar gav 401, den sjätte 429, rätt lösenord därefter 429 utan cookie (gräns 5 i Production). |
 
 Underkända testfall dokumenteras som avvikelser i `avvikelser.md` (AV-xx) med
 hänvisning till testfallets ID.
