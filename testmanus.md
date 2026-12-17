@@ -206,10 +206,10 @@ Postman-mappen "10. Säkerhet (AV-09)" kör TM-114 automatiskt om och om igen ti
 
 | ID | Regel | Steg och testdata | Förväntat resultat | Faktiskt | Resultat |
 |---|---|---|---|---|---|
-| TM-112 | R-01 | `POST /api/users` med lösenordet `1234567` (7 tecken) | 400, "A valid email and password (8–128 characters) are required." | | |
-| TM-113 | R-01 | `POST /api/users` med lösenordet `12345678` (8 tecken) | 201 | | |
-| TM-114 | R-08 | `POST /api/auth/login` med säljarens e-post och fel lösenord, upprepat | 401 tills gränsen är nådd, sedan 429, "Too many login attempts. Try again in a minute." | | |
-| TM-115 | R-08 | Direkt efter TM-114: logga in med rätt lösenord | 429 och ingen sessionscookie | | |
+| TM-112 | R-01 | `POST /api/users` med lösenordet `1234567` (7 tecken) | 400, "A valid email and password (8–128 characters) are required." | 400, meddelandet nämner 8-128 tecken | Godkänd |
+| TM-113 | R-01 | `POST /api/users` med lösenordet `12345678` (8 tecken) | 201 | 201 Created | Godkänd |
+| TM-114 | R-08 | `POST /api/auth/login` med säljarens e-post och fel lösenord, upprepat | 401 tills gränsen är nådd, sedan 429, "Too many login attempts. Try again in a minute." | 401 tills gränsen nåddes, därefter 429 med felmeddelande | Godkänd |
+| TM-115 | R-08 | Direkt efter TM-114: logga in med rätt lösenord | 429 och ingen sessionscookie | 429, ingen sessionscookie | Godkänd |
 
 ## 4. Testlogg
 
@@ -218,7 +218,7 @@ Postman-mappen "10. Säkerhet (AV-09)" kör TM-114 automatiskt om och om igen ti
 | 2026-12-13| Lokal | sarwar | TM-01 – TM-61 | 37 | 0 | Godkända efter omtest |
 | 2026-12-14 | Lokal | Sarwar | TM-01 – TM-105 | 74 | 0 | Omtest efter uppdatering av lokal databas. Postman: 83 anrop, 137 av 137 testkontroller godkända, 0 fel. |
 | 2026-12-17 | Render | Isac | TM-111 | 1 | 0 | Manuellt i Postman mot Render. `GET /health` och `GET /api/auctions` gav 200 på båda. |
-| | Lokal | | TM-112 – TM-115 | | | Postman-mappen "10. Säkerhet (AV-09)". Gräns 100 i Development. |
+| | Lokal | | TM-112 – TM-115 | | | Postman-mappen "10. Säkerhet (AV-09)". Gräns 100 i Development: försök101 gav 429 |
 | | Render | | TM-114 | | | 6 felaktiga inloggningar i rad, det sjätte ska ge 429 (gräns 5 i Production). Körs efter merge till `main`. |
 
 Underkända testfall dokumenteras som avvikelser i `avvikelser.md` (AV-xx) med
