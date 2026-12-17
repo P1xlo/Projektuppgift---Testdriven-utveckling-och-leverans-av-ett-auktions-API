@@ -50,21 +50,21 @@ miljö och när testningen räknas som klar.
 | Enhetstester | Affärsregler isolerat (`BidRules`, `AuctionRules`, `AuctionQueryRules`) | xUnit | `auctionApi.UnitTests/` | ✅ 49 st |
 | Testdubblar / mockning | Endpoints och logik utan riktig databas | xUnit, NSubstitute | `auctionApi.UnitTests/` | ✅ 6 st |
 | API-tester | HTTP-svar och statuskoder (400, 401, 403) utan databas | xUnit, WebApplicationFactory | `auctionApi.ApiTests/` | ✅ 1 st, 🔜 fler |
-| Integrationstester | API + riktig MySQL-testdatabas | xUnit, WebApplicationFactory, MySQL | `auctionApi.IntegrationTests/` | 🔜 |
+| Integrationstester | API + riktig MySQL-testdatabas | xUnit, WebApplicationFactory, MySQL | `auctionApi.IntegrationTests/` | ✅  21 st |
 | Systemtester (end-to-end) | Hela flöden via HTTP mot körande API | Postman, Newman | `.github/tests/SimpleAuctions.postman_collection.json` | ✅ |
-| Manuella tester | Utforskande testning och testfall i testmanus | Postman | `testmanus.md` | ✅ / 🔜 |
-| Smoke test | Att driftsatt API svarar efter deploy | curl / Newman i CI | `.github/workflows/tests.yml` | 🔜 |
-| Statisk analys | Kodfel och säkerhetsbrister | CodeQL | GitHub Actions | 🔜 |
-| Beroendekontroll | Kända sårbarheter i NuGet-paket | `dotnet list package --vulnerable` | GitHub Actions | 🔜 |
+| Manuella tester | Utforskande testning och testfall i testmanus | Postman | `testmanus.md` | ✅ |
+| Smoke test | Att driftsatt API svarar efter deploy | curl / Newman i CI | `.github/workflows/tests.yml` | ✅ |
+| Statisk analys | Kodfel och säkerhetsbrister | CodeQL | GitHub Actions | ✅ |
+| Beroendekontroll | Kända sårbarheter i NuGet-paket | `dotnet list package --vulnerable` | GitHub Actions | ✅ |
 
 ## 5. Testmiljöer
 
 | Miljö | Databas | Konfiguration | Används för |
 |---|---|---|---|
 | Lokal | MySQL i Docker (`simple_auctions`) | user-secrets | Utveckling, manuella tester |
-| Lokal test | MySQL i Docker (`simple_auctions_test`) | user-secrets / testinställning | Integrationstester 🔜 |
+| Lokal test | MySQL i Docker (`simple_auctions_test`) | user-secrets / testinställning | Integrationstester |
 | CI (GitHub Actions) | MySQL-servicecontainer | GitHub Secrets | Alla automatiska tester |
-| Moln (produktion) | Moln-MySQL | Miljövariabler i molntjänsten | Smoke test efter deploy 🔜 |
+| Moln (produktion) | Moln-MySQL | Miljövariabler i molntjänsten | Smoke test efter deploy ✅ (Render) |
 
 Lösenord och anslutningssträngar finns aldrig i koden. De ligger i user-secrets
 lokalt och i GitHub Secrets i CI.
@@ -74,7 +74,7 @@ lokalt och i GitHub Secrets i CI.
 - **Enhetstester:** data skapas direkt i testet (Arrange). Ingen databas.
 - **API-tester:** en falsk anslutningssträng används, eftersom testerna inte når databasen.
 - **Integrationstester:** testdatabasen töms och fylls med känd data före varje test,
-  så att testerna är oberoende av varandra och kan köras i valfri ordning. 🔜
+  så att testerna är oberoende av varandra och kan köras i valfri ordning. 
 - **Postman:** skapar egna användare och auktioner med unika e-postadresser per körning.
 - **Testdata för gränsfall:** 0, 0,01, negativa belopp, tre decimaler, lika bud,
   tid exakt på sluttiden, auktion utan bud, auktion med ett bud.
@@ -103,17 +103,20 @@ Tabellen uppdateras när nya funktioner och tester läggs till.
 
 ## 8. CI-pipeline
 
-Workflow: `.github/workflows/tests.yml`. Körs vid pull request mot `main` och manuellt.
+Workflows: `.github/workflows/tests.yml` och `.github/workflows/codeql.yml`.
+Körs vid pull request mot `main`, vid push till `main` och manuellt.
 
 ```
-unit-tests → api-tests → postman-tests → (🔜 deploy → smoke test)
+dependency-check → unit-tests → api-tests → postman-tests ┐
+                             └→ integration-tests ────────┴→ deploy (Render) → smoke test
 ```
 
 - Varje jobb körs bara om det föregående har lyckats (`needs`).
 - Testresultat sparas som artefakter (`.trx` och JUnit-XML), även när tester fallerar
   (`if: always()`).
 - En pull request får inte mergas om pipelinen är röd.
-- 🔜 Push till `main` ska starta deploy, men bara efter godkända tester.
+- Deploy till Render körs bara vid push till `main` och bara om alla testjobb är gröna.
+- CodeQL analyserar C#-koden vid varje pull request, push och en gång i veckan.
 
 ## 9. Ingångs- och utgångskriterier
 
@@ -127,7 +130,7 @@ unit-tests → api-tests → postman-tests → (🔜 deploy → smoke test)
 - Alla ✅-regler i `regler.md` har minst ett test.
 - Alla avvikelser i `avvikelser.md` har status *Åtgärdad* och är omtestade, eller
   har en motiverad kvarvarande risk.
-- Smoke test mot driftsatt API är grönt. 🔜
+- Smoke test mot driftsatt API är grönt.
 
 ## 10. Avvikelsehantering
 
@@ -144,7 +147,7 @@ unit-tests → api-tests → postman-tests → (🔜 deploy → smoke test)
 | Risk | Påverkan | Åtgärd |
 |---|---|---|
 | Samtidiga bud kan läsa samma högsta bud | Två bud med samma belopp kan sparas | Transaktion med `SELECT … FOR UPDATE` 🔜 |
-| Inga integrationstester ännu | SQL-fel upptäcks bara i Postman | Integrationstester mot testdatabas 🔜 |
+| SQL-fel upptäcks inte av enhetstester | Fel i databasfrågor når produktion | Integrationstester mot testdatabas ✅ |
 | Tester som är beroende av lokal konfiguration | Gröna lokalt, röda i CI | Testerna sätter egen konfiguration (åtgärdat för API-testerna) |
 | Gamla ogiltiga bud finns kvar i databasen | Felaktig data vid manuella tester | Återställ testdatabasen före testning |
 | Sessioner lagras i minnet | Utloggning vid omstart | Accepterad risk (avgränsning i `regler.md`) |
@@ -154,6 +157,6 @@ unit-tests → api-tests → postman-tests → (🔜 deploy → smoke test)
 
 | Person | Ansvar |
 |---|---|
-| Sarwar | `regler.md`, testplan, testmanus, dokumentation, AV-01, AV-02, AV-06 |
-| Isac | Nya funktioner med TDD, AV-07, AV-08 |
-| Hamzeh | Integrationstester, mockning, API-tester för auth, CI/CD, AV-03, AV-04, AV-05 |
+| Sarwar | `regler.md`, testplan, testmanus, dokumentation, AV-01, AV-02, AV-06, integrationstester för bud (`BidApiTests`) |
+| Isac | Nya funktioner med TDD, AV-07, AV-08, CodeQL, beroendekontroll, deploy till Render |
+| Hamzeh | Integrationstester (`TestDatabase`, `BidRepositoryTests`, `AuthApiTests`), mockning, AV-03, AV-04, AV-05 |

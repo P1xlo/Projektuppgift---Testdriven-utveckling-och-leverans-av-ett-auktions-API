@@ -2,7 +2,7 @@
 # Auktionsregler – Engelsk auktion
 
 **Auktionstyp:** Engelsk auktion (stigande, öppna bud)
-**Produkttyp:** Begagnad varor 
+**Produkttyp:** Begagnade varor 
 **Kategorier:** Elektronik, Möbler, Kläder, Övrigt
 
 
@@ -34,7 +34,7 @@ Status: ✅ Implementerad och testad · 🔜 Planerad
 | R-12 | Sluttid krävs och måste ligga i framtiden. Tider anges i UTC (ISO 8601). | ✅ |
 | R-13 | Beskrivning är valfri, högst 2000 tecken. | ✅ |
 | R-14 | Startpris är valfritt (standard 0), måste vara ≥ 0 och ha högst två decimaler. | ✅ |
-| R-15 | Kategori är valfri. Om den anges måste den finnas i GET/api/categories, annars 400. | ✅ |
+| R-15 | Kategori är valfri. Om den anges måste den finnas i GET /api/categories, annars 400. | ✅ |
 | R-16 | Starttid är valfri. Utan starttid startar auktionen direkt. Starttid måste vara före sluttid. | ✅ |
 | R-17 | En auktion kan inte ändras eller raderas av säljaren efter att den skapats. | ✅ (det finns ingen endpoint för att ändra eller radera) |
 
@@ -109,6 +109,7 @@ Status: ✅ Implementerad och testad · 🔜 Planerad
 | R-62 | Efter avbrytning nekas nya bud (R-27) och auktionen saknar vinnare (R-46). | ✅ |
 
 **Felsvar för avbrytning:**
+
 | Situation | Statuskod |
 |---|---|
 | Ej inloggad | 401 |
