@@ -1,0 +1,232 @@
+{
+  "info": {
+    "name": "Simple Auctions - TM-114 mot Render",
+    "description": "Manuellt test av R-08/AV-09 mot Render (Production, gräns 5 inloggningsförsök per minut och IP). Kör hela samlingen i ordning med Runner, en iteration och utan fördröjning. Vänta minst en minut innan du kör igen eller kör något annat mot Render. Körs inte i CI.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "Base_URL", "value": "https://projektuppgift-testdriven-utveckling-och.onrender.com" },
+    { "key": "password", "value": "Test1234" },
+    { "key": "wrongPassword", "value": "FelLosen99" },
+    { "key": "email", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "0. Väck tjänsten (health)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Tjänsten svarar 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "{{Base_URL}}/health"
+      }
+    },
+    {
+      "name": "1. Registrera testanvändare",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('email', `tm114_${Date.now()}@test.se`);"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Användaren skapas (201)', () => pm.response.to.have.status(201));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}"
+        },
+        "url": "{{Base_URL}}/api/users"
+      }
+    },
+    {
+      "name": "2. Fel lösenord, försök 1 ger 401",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Försök 1: 401', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{wrongPassword}}\"\n}"
+        },
+        "url": "{{Base_URL}}/api/auth/login"
+      }
+    },
+    {
+      "name": "3. Fel lösenord, försök 2 ger 401",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Försök 2: 401', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{wrongPassword}}\"\n}"
+        },
+        "url": "{{Base_URL}}/api/auth/login"
+      }
+    },
+    {
+      "name": "4. Fel lösenord, försök 3 ger 401",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Försök 3: 401', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{wrongPassword}}\"\n}"
+        },
+        "url": "{{Base_URL}}/api/auth/login"
+      }
+    },
+    {
+      "name": "5. Fel lösenord, försök 4 ger 401",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Försök 4: 401', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{wrongPassword}}\"\n}"
+        },
+        "url": "{{Base_URL}}/api/auth/login"
+      }
+    },
+    {
+      "name": "6. Fel lösenord, försök 5 ger 401",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Försök 5: 401 (sista tillåtna)', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{wrongPassword}}\"\n}"
+        },
+        "url": "{{Base_URL}}/api/auth/login"
+      }
+    },
+    {
+      "name": "7. TM-114: fel lösenord, försök 6 ger 429",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Försök 6: 429 Too Many Requests', () => pm.response.to.have.status(429));",
+              "pm.test('Meddelandet säger att man ska vänta', () => {",
+              "    pm.expect(pm.response.json().message).to.include('Too many login attempts');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{wrongPassword}}\"\n}"
+        },
+        "url": "{{Base_URL}}/api/auth/login"
+      }
+    },
+    {
+      "name": "8. TM-115: rätt lösenord stoppas också (429)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Rätt lösenord ger också 429', () => pm.response.to.have.status(429));",
+              "pm.test('Ingen sessionscookie sätts', () => {",
+              "    pm.expect(pm.response.headers.has('Set-Cookie')).to.be.false;",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}"
+        },
+        "url": "{{Base_URL}}/api/auth/login"
+      }
+    }
+  ]
+}

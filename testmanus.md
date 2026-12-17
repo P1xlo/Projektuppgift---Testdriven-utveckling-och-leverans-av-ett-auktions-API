@@ -202,13 +202,16 @@ Körs mot den driftsatta tjänsten med `Base_URL` = `https://projektuppgift-test
 
 Körs sist. Efter TM-114 är inloggning från samma IP spärrad i upp till en minut.
 Gränsen är 100 försök per minut lokalt (Development) och 5 på Render (Production).
-Postman-mappen "10. Säkerhet (AV-09)" kör TM-114 automatiskt om och om igen tills API:et svarar 429.
+Lokalt: Postman-mappen "10. Säkerhet (AV-09)" kör TM-114 automatiskt om och om igen tills API:et svarar 429.
+På Render: kör `.github/tests/TM-114-Render.postman_collection.json` i Postman Runner (1 iteration, ingen fördröjning).
+Den registrerar en egen testanvändare, gör 5 felaktiga inloggningar (401), en sjätte (429) och sedan TM-115.
+Vänta minst en minut innan samlingen körs igen. Samlingen körs inte i CI.
 
 | ID | Regel | Steg och testdata | Förväntat resultat | Faktiskt | Resultat |
 |---|---|---|---|---|---|
 | TM-112 | R-01 | `POST /api/users` med lösenordet `1234567` (7 tecken) | 400, "A valid email and password (8–128 characters) are required." | | |
 | TM-113 | R-01 | `POST /api/users` med lösenordet `12345678` (8 tecken) | 201 | | |
-| TM-114 | R-08 | `POST /api/auth/login` med säljarens e-post och fel lösenord, upprepat | 401 tills gränsen är nådd, sedan 429, "Too many login attempts. Try again in a minute." | | |
+| TM-114 | R-08 | `POST /api/auth/login` med en registrerad e-post och fel lösenord, upprepat. Lokalt: säljarens e-post, tills 429 (högst 101 försök). Render: testanvändaren `tm114_<tid>@test.se`, 6 försök | Lokalt: 401 tills gränsen (100) är nådd, sedan 429. Render: försök 1–5 ger 401, försök 6 ger 429. Meddelandet "Too many login attempts. Try again in a minute." | | |
 | TM-115 | R-08 | Direkt efter TM-114: logga in med rätt lösenord | 429 och ingen sessionscookie | | |
 
 ## 4. Testlogg
@@ -219,7 +222,7 @@ Postman-mappen "10. Säkerhet (AV-09)" kör TM-114 automatiskt om och om igen ti
 | 2026-12-14 | Lokal | Sarwar | TM-01 – TM-105 | 74 | 0 | Omtest efter uppdatering av lokal databas. Postman: 83 anrop, 137 av 137 testkontroller godkända, 0 fel. |
 | 2026-12-17 | Render | Isac | TM-111 | 1 | 0 | Manuellt i Postman mot Render. `GET /health` och `GET /api/auctions` gav 200 på båda. |
 | | Lokal | | TM-112 – TM-115 | | | Postman-mappen "10. Säkerhet (AV-09)". Gräns 100 i Development. |
-| | Render | | TM-114 | | | 6 felaktiga inloggningar i rad, det sjätte ska ge 429 (gräns 5 i Production). Körs efter merge till `main`. |
+| | Render | | TM-114 – TM-115 | | | `TM-114-Render.postman_collection.json`: 5 felaktiga inloggningar ger 401, den sjätte 429, rätt lösenord därefter 429 utan cookie (gräns 5 i Production). Kräver att deployen av PR #22 är klar. |
 
 Underkända testfall dokumenteras som avvikelser i `avvikelser.md` (AV-xx) med
 hänvisning till testfallets ID.
